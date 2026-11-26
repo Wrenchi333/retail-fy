@@ -1,0 +1,58 @@
+from functools import lru_cache
+from typing import Annotated, Literal
+
+from pydantic import SecretStr, field_validator, model_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+DEV_JWT_SECRET = "dev-only-insecure-jwt-secret-change-me"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    # Display name. The web app has its own APP_NAME constant in web/src/lib/brand.ts.
+    app_name: str = "Retail-FY"
+    environment: Literal["dev", "test", "prod"] = "dev"
+
+    database_url: str = "postgresql+psycopg://retailfy:retailfy@localhost:5433/retailfy"
+    test_database_url: str | None = None
+
+    jwt_secret: SecretStr = SecretStr(DEV_JWT_SECRET)
+    jwt_expire_minutes: int = 60 * 24 * 7
+    cookie_name: str = "rfy_session"
+    cookie_secure: bool = False
+    # Origins allowed to make state-changing requests (CSRF guard).
+    allowed_origins: Annotated[list[str], NoDecode] = ["http://localhost:3001", "http://localhost:3000"]
+
+    storage_backend: Literal["local", "s3"] = "local"
+    upload_dir: str = "./uploads"
+    max_upload_mb: int = 20
+    s3_endpoint_url: str | None = None
+    s3_bucket: str = "retailfy-uploads"
+    s3_access_key: str | None = None
+    s3_secret_key: SecretStr | None = None
+    s3_region: str = "us-east-1"
+
+    llm_provider: str = "gemini"
+    gemini_api_key: SecretStr | None = None
+    gemini_model: str | None = None
+
+    @field_validator("allowed_origins", mode="before")
+    @classmethod
+    def _split_origins(cls, raw):
+        if isinstance(raw, str):
+            return [o.strip().rstrip("/") for o in raw.split(",") if o.strip()]
+        return raw
+
+    @model_validator(mode="after")
+    def _prod_guard(self):
+        if self.environment == "prod":
+            secret = self.jwt_secret.get_secret_value()
+            if secret == DEV_JWT_SECRET or len(secret) < 32:
+                raise ValueError("JWT_SECRET must be set to a random value of 32+ characters in production")
+        return self
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

@@ -1,0 +1,94 @@
+# Local development stack: `docker compose up --build`
+#   web  http://localhost:3001   (Next.js, proxies /api to the api service)
+#   api  http://localhost:8001   (FastAPI, docs at /docs)
+#   db   localhost:5433          (Postgres 16; user/pass/db = retailfy)
+#   minio console http://localhost:9001
+# Host ports avoid 3000/8000 so BizAssist can run alongside.
+
+name: retail-fy
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: retailfy
+      POSTGRES_PASSWORD: retailfy
+      POSTGRES_DB: retailfy
+    ports: ["5433:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U retailfy -d retailfy"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-retailfy}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-retailfy-dev-secret}
+    ports: ["9000:9000", "9001:9001"]
+    volumes: [miniodata:/data]
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      minio: { condition: service_healthy }
+    entrypoint: >
+      sh -c "mc alias set local http://minio:9000 $${S3_ACCESS_KEY:-retailfy} $${S3_SECRET_KEY:-retailfy-dev-secret}
+      && mc mb --ignore-existing local/$${S3_BUCKET:-retailfy-uploads}"
+    environment:
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-retailfy}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-retailfy-dev-secret}
+      S3_BUCKET: ${S3_BUCKET:-retailfy-uploads}
+    restart: "no"
+
+  api:
+    build: ./api
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://retailfy:retailfy@db:5432/retailfy
+      TEST_DATABASE_URL: postgresql+psycopg://retailfy:retailfy@db:5432/retailfy_test
+      ALLOWED_ORIGINS: http://localhost:3001
+      S3_ENDPOINT_URL: http://minio:9000
+      WATCHFILES_FORCE_POLLING: "true"
+    command: >
+      sh -c "alembic upgrade head &&
+      uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir app"
+    ports: ["8001:8000"]
+    volumes:
+      - ./api:/app
+      - uploads:/app/uploads
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  web:
+    build:
+      context: ./web
+      args:
+        API_INTERNAL_URL: http://api:8000
+    environment:
+      API_INTERNAL_URL: http://api:8000
+    ports: ["3001:3000"]
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  miniodata:
+  uploads:
