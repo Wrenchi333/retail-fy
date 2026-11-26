@@ -45,6 +45,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe scripts\local_db.py start
 $env:DATABASE_URL = "postgresql+pg8000://retailfy:retailfy@localhost:5433/retailfy"
 .\.venv\Scripts\alembic.exe upgrade head
+.\.venv\Scripts\python.exe -m app.seed.gst_rates
 .\.venv\Scripts\python.exe -m app.seed.demo
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8001 --reload
 ```
