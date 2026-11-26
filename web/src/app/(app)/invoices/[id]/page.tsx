@@ -76,7 +76,7 @@ function InvoiceView() {
     );
   }
 
-  const title = inv.party_name || (inv.kind === "expense" ? inv.expense_category : null) || KIND_LABEL[inv.kind];
+  const title = inv.party_name || (inv.kind === "expense" ? inv.expense_category : null) || (inv.kind === "sale" ? "Walk-in customer" : KIND_LABEL[inv.kind]);
   const inter = inv.supply_type === "inter";
   return (
     <>

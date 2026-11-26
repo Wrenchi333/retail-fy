@@ -37,10 +37,21 @@ class Settings(BaseSettings):
     llm_provider: str = "gemini"
     gemini_api_key: SecretStr | None = None
     gemini_model: str | None = None
+    # Tried in order when the main model is overloaded or rate-limited (comma-separated in env).
+    gemini_fallback_models: Annotated[list[str], NoDecode] = []
+    # Reasoning effort for invoice reading: low is fast and accurate enough; empty = the model's default.
+    gemini_thinking_level: str | None = "low"
     # Tesseract OCR fallback: path to the binary if it isn't on PATH; OCR photos first and send text (cheaper).
     tesseract_cmd: str | None = None
     ocr_first: bool = False
     max_files_per_upload: int = 10
+
+    @field_validator("gemini_fallback_models", mode="before")
+    @classmethod
+    def _split_models(cls, raw):
+        if isinstance(raw, str):
+            return [m.strip() for m in raw.split(",") if m.strip()]
+        return raw
 
     @field_validator("allowed_origins", mode="before")
     @classmethod

@@ -65,7 +65,12 @@ def extract(data: bytes, filename: str, shop: Shop, today: dt.date | None = None
         }
     else:
         extracted = provider.extract_invoice(doc, shop_context(shop))
-        result = {"mode": "ai", "provider": provider.name, **normalize(extracted, shop_context(shop), today).as_result()}
+        result = {
+            "mode": "ai",
+            "provider": provider.name,
+            "model": getattr(provider, "last_model", None),
+            **normalize(extracted, shop_context(shop), today).as_result(),
+        }
         result["source_text"] = None
     result["file_notes"] = doc.notes
     return result

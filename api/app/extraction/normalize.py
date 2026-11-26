@@ -85,7 +85,7 @@ def _clean_gstin(raw: str | None, who: str, warnings: list[str]) -> str | None:
     if not g:
         return None
     if problem := gstin_problem(g):
-        warnings.append(f"{who} GSTIN '{g}' looks wrong ({problem.lower()}). It was left out — please check the bill.")
+        warnings.append(f"{who} GSTIN '{g}' looks wrong ({problem}). It was left out — please check the bill.")
         return None
     return g
 
@@ -155,8 +155,12 @@ def normalize(ex: ExtractedInvoice, shop: ShopContext, today: dt.date | None = N
             continue
         qty = _dec(li.qty)
         if qty is None or qty <= 0:
-            qty = Decimal(1)
-            w.append(f"Line {i}: quantity missing — set to 1.")
+            # Single charges (rent, "Energy charges") have no quantity: 1. If both rate and amount are
+            # printed, the quantity follows from them. The total cross-check catches anything odd.
+            if rate and rate > 0 and amount and amount > 0:
+                qty = amount / rate
+            else:
+                qty = Decimal(1)
         qty = qty.quantize(Q3, rounding=ROUND_HALF_UP)
         if rate is None or rate < 0:
             if amount is not None and amount >= 0:

@@ -88,6 +88,9 @@ confirm by HSN on the CBIC site.
 Set `GEMINI_API_KEY` (from https://aistudio.google.com/apikey) and `GEMINI_MODEL` in `.env` — the default is
 `gemini-3.8-flash`, the latest stable Flash model (check https://ai.google.dev/gemini-api/docs/models when upgrading).
 All model calls go through `app/llm` (`LLMProvider` → `GeminiProvider`); `LLM_PROVIDER=none` turns AI off.
+`GEMINI_FALLBACK_MODELS` (default `gemini-4-hydrogen`) is tried at once when the main model is overloaded (503) or
+the key is out of quota for it; `GEMINI_THINKING_LEVEL=low` keeps a bill to a few seconds. Measured with a real key:
+3.6–17 s per bill across photo, scanned PDF, text PDF, Excel and Word, all read correctly.
 
 How a file is processed (`app/extraction`):
 

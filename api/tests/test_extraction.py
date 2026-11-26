@@ -214,7 +214,14 @@ def test_missing_values_are_filled_and_flagged():
     assert (l1["qty"], l1["rate_before_gst"], l1["gst_percent"], l1["hsn"], l1["unit"]) == ("1", "168.00", "0", "1902", "pcs")
     assert l2["unit"] == "pcs"
     text = " ".join(r.warnings)
-    assert "quantity missing" in text and "GST rate not shown" in text and "pre-GST-2.0" in text and "No printed total" in text
+    assert "GST rate not shown" in text and "pre-GST-2.0" in text and "No printed total" in text
+    assert "quantity" not in text  # single-amount lines default to 1 quietly
+
+
+def test_quantity_inferred_from_amount_and_rate():
+    items = [ExtractedLine(name="Rice", hsn=None, qty=None, unit="kg", rate_before_gst=50, gst_percent=5, amount=125)]
+    r = normalize(extracted(line_items=items, printed_total=131.25), SHOP, TODAY)
+    assert r.draft["lines"][0]["qty"] == "2.5" and not r.mismatch
 
 
 def test_expense_category_mapped():
@@ -309,3 +316,43 @@ def test_gemini_error_mapping_and_retry(monkeypatch):
     with pytest.raises(LLMError) as e:
         p.extract_invoice(doc, SHOP)
     assert "busy" in str(e.value)
+
+
+def test_gemini_falls_back_to_next_model_when_overloaded(monkeypatch):
+    from app.extraction.preprocess import PreparedDoc
+
+    monkeypatch.setattr("app.llm.gemini.time.sleep", lambda s: None)
+    overloaded = errors.ServerError(503, {"error": {"code": 503, "message": "high demand", "status": "UNAVAILABLE"}})
+    models = FakeModels([overloaded, SimpleNamespace(parsed=extracted(), text=None)])
+    p = GeminiProvider(api_key="t", model="main", fallbacks=["backup"], client=SimpleNamespace(models=models))
+    out = p.extract_invoice(PreparedDoc(family="text", text="bill"), SHOP)
+    assert out.invoice_number == "PWM/42"
+    # Overloaded -> straight to the fallback (no slow retries while another model is available).
+    assert [c["model"] for c in models.calls] == ["main", "backup"]
+    assert p.last_model == "backup"
+
+    # Out of quota on every model -> clear message, no retries.
+    quota = errors.ClientError(429, {"error": {"code": 429, "message": "You exceeded your current quota", "status": "RESOURCE_EXHAUSTED"}})
+    models = FakeModels([quota, quota])
+    p = GeminiProvider(api_key="t", model="main", fallbacks=["backup"], client=SimpleNamespace(models=models))
+    with pytest.raises(LLMError) as e:
+        p.extract_invoice(PreparedDoc(family="text", text="bill"), SHOP)
+    assert "quota" in str(e.value) and len(models.calls) == 2
+
+    # A rejected key is not retried on other models.
+    models = FakeModels([_client_error(403)])
+    p = GeminiProvider(api_key="t", model="main", fallbacks=["backup"], client=SimpleNamespace(models=models))
+    with pytest.raises(LLMConfigError):
+        p.extract_invoice(PreparedDoc(family="text", text="bill"), SHOP)
+    assert len(models.calls) == 1
+
+
+def test_thinking_level_sent_and_dropped_when_unsupported():
+    from app.extraction.preprocess import PreparedDoc
+
+    bad = errors.ClientError(400, {"error": {"code": 400, "message": "Thinking level LOW is not supported for this model.", "status": "INVALID_ARGUMENT"}})
+    models = FakeModels([bad, SimpleNamespace(parsed=extracted(), text=None)])
+    p = GeminiProvider(api_key="t", model="m", thinking_level="low", client=SimpleNamespace(models=models))
+    p.extract_invoice(PreparedDoc(family="text", text="bill"), SHOP)
+    first, second = (c["config"].thinking_config for c in models.calls)
+    assert first.thinking_level is not None and second is None

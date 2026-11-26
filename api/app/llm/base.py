@@ -17,6 +17,7 @@ class LLMError(RuntimeError):
 class LLMConfigError(LLMError):
     def __init__(self, message: str):
         super().__init__(message, retryable=False)
+        self.model_missing = False
 
 
 @dataclass(frozen=True)

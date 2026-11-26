@@ -43,9 +43,21 @@ Rules:
 class GeminiProvider:
     name = "gemini"
 
-    def __init__(self, api_key: str, model: str, client: Any | None = None, retries: int = 2):
+    def __init__(
+        self,
+        api_key: str,
+        model: str,
+        client: Any | None = None,
+        retries: int = 2,
+        fallbacks: list[str] | None = None,
+        thinking_level: str | None = None,
+    ):
         self.model = model
+        self.models = [model, *[m for m in (fallbacks or []) if m != model]]
         self.retries = retries
+        self.thinking_level = thinking_level or None
+        self._no_thinking: set[str] = set()
+        self.last_model: str | None = None
         self.client = client or genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=90_000))
 
     # ---- invoice extraction -----------------------------------------------------------------------------------
@@ -69,14 +81,45 @@ class GeminiProvider:
             state_name=shop.state_name,
             state_code=shop.state_code,
         )
-        config = types.GenerateContentConfig(
-            system_instruction=system,
-            response_mime_type="application/json",
-            response_schema=ExtractedInvoice,
-            temperature=0,
-        )
-        response = self._call(lambda: self.client.models.generate_content(model=self.model, contents=self._parts(doc), config=config))
-        return self.parse(response)
+        parts = self._parts(doc)
+
+        def call(model: str):
+            config = types.GenerateContentConfig(
+                system_instruction=system,
+                response_mime_type="application/json",
+                response_schema=ExtractedInvoice,
+                temperature=0,
+                thinking_config=self._thinking(model),
+            )
+            return self.client.models.generate_content(model=model, contents=parts, config=config)
+
+        return self.parse(self._call_models(call))
+
+    def _thinking(self, model: str) -> types.ThinkingConfig | None:
+        if not self.thinking_level or model in self._no_thinking:
+            return None
+        return types.ThinkingConfig(thinking_level=self.thinking_level)
+
+    def _call_models(self, fn):
+        """Try the main model, then each fallback, when a model is overloaded, over quota or missing."""
+        last: LLMError | None = None
+        for i, model in enumerate(self.models):
+            has_fallback = i < len(self.models) - 1
+            try:
+                result = self._call(lambda: fn(model), model, fast_fail=has_fallback)
+                self.last_model = model
+                return result
+            except LLMConfigError as e:
+                if e.model_missing and has_fallback:
+                    last = e
+                    continue
+                raise
+            except LLMError as e:
+                if not e.retryable:
+                    raise
+                log.warning("Gemini model %s unavailable (%s); %s", model, e, "trying the next one" if has_fallback else "giving up")
+                last = e
+        raise last or LLMError("The AI call failed.")
 
     @staticmethod
     def parse(response: Any) -> ExtractedInvoice:
@@ -93,38 +136,51 @@ class GeminiProvider:
             log.warning("Gemini JSON failed validation: %s", e)
             raise LLMError("The AI's answer wasn't in the expected format — try again.") from e
 
-    def _call(self, fn):
+    def _call(self, fn, model: str, fast_fail: bool = False):
+        """One model with retries. With fast_fail, overload/quota errors return at once so a fallback can run."""
         delay = 2.0
-        for attempt in range(self.retries + 1):
+        attempt = 0
+        while True:
             try:
                 return fn()
             except errors.ClientError as e:
+                message = str(getattr(e, "message", "") or e).lower()
                 if e.code in (401, 403):
                     raise LLMConfigError("The Gemini API key was rejected — check GEMINI_API_KEY.") from e
                 if e.code == 404:
-                    raise LLMConfigError(f"Gemini model '{self.model}' was not found — check GEMINI_MODEL.") from e
-                if e.code == 429 and attempt < self.retries:
-                    time.sleep(delay)
-                    delay *= 2
+                    err = LLMConfigError(f"Gemini model '{model}' was not found — check GEMINI_MODEL.")
+                    err.model_missing = True
+                    raise err from e
+                if e.code == 400 and "thinking" in message and model not in self._no_thinking:
+                    self._no_thinking.add(model)  # this model doesn't support the configured thinking level
                     continue
                 if e.code == 429:
+                    quota = "quota" in message or "billing" in message
+                    if not quota and not fast_fail and attempt < self.retries:
+                        attempt += 1
+                        time.sleep(delay)
+                        delay *= 2
+                        continue
+                    if quota:
+                        raise LLMError("The Gemini API key has run out of quota for this model. Check your plan, or try later.") from e
                     raise LLMError("The AI service is busy (rate limit). Try again in a minute.") from e
                 raise LLMError(f"The AI couldn't read this file ({e.code}).", retryable=False) from e
             except errors.ServerError as e:
-                if attempt < self.retries:
+                if not fast_fail and attempt < self.retries:
+                    attempt += 1
                     time.sleep(delay)
                     delay *= 2
                     continue
-                raise LLMError("The AI service had a problem. Try again shortly.") from e
+                raise LLMError("The AI service is overloaded right now. Try again shortly.") from e
             except errors.APIError as e:
                 raise LLMError("The AI service returned an error.") from e
             except Exception as e:  # network errors, timeouts
                 if attempt < self.retries:
+                    attempt += 1
                     time.sleep(delay)
                     delay *= 2
                     continue
                 raise LLMError("Couldn't reach the AI service. Check the internet connection.") from e
-        raise LLMError("The AI call failed.")  # pragma: no cover
 
     # ---- chat (Phase 5) ---------------------------------------------------------------------------------------
 

@@ -22,7 +22,7 @@ const TABS: { key: "" | Kind; label: string }[] = [
 const PAGE_SIZE = 25;
 
 function party(inv: InvoiceSummary) {
-  return inv.party_name || (inv.kind === "expense" ? inv.expense_category : null) || "—";
+  return inv.party_name || (inv.kind === "expense" ? inv.expense_category : null) || (inv.kind === "sale" ? "Walk-in customer" : "—");
 }
 
 export function InvoiceList() {

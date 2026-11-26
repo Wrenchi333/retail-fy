@@ -18,7 +18,12 @@ def get_provider() -> LLMProvider | None:
             return None
         from app.llm.gemini import GeminiProvider
 
-        return GeminiProvider(api_key=s.gemini_api_key.get_secret_value(), model=s.gemini_model)
+        return GeminiProvider(
+            api_key=s.gemini_api_key.get_secret_value(),
+            model=s.gemini_model,
+            fallbacks=s.gemini_fallback_models,
+            thinking_level=s.gemini_thinking_level,
+        )
     if name == "none":
         return None
     raise LLMConfigError(f"Unknown LLM_PROVIDER '{name}'")
