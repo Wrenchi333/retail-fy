@@ -8,10 +8,9 @@ Sales, profit and GST for small Indian retailers (kirana and general stores) —
 
 Architecture, folder structure and DB schema: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-> Status: **Phase 3** — scaffold, auth, demo data, GST calculator and rate table, manual invoice entry, invoice list,
-> P&L analytics (daily / weekly / monthly / Indian FY) with CSV/Excel export, product margins and the dashboard.
-> Next: invoice scanning with Gemini (4), the chatbot (5), and PWA/mobile polish + Playwright tests (6).
-> Full setup, env-var and deployment docs land in Phase 6.
+> Status: **Phase 4** — scaffold, auth, demo data, GST calculator and rate table, invoices, P&L analytics and
+> dashboard, and invoice scanning (upload → AI extraction → review → save). Next: the chatbot (5), then PWA/mobile
+> polish and Playwright tests (6). Full setup, env-var and deployment docs land in Phase 6.
 
 **How profit is counted:** sales − purchases − expenses for the period, all before GST (cash basis, no stock
 adjustment). GST paid to unregistered parties can't be claimed, so it counts as a cost; GST on bills from
@@ -46,7 +45,7 @@ from the `pgserver` package.
 ```powershell
 cd api
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install "sqlalchemy>=2.0.36,<2.1" "fastapi>=0.115,<1" uvicorn alembic "pydantic>=2.9,<3" "pydantic-settings>=2.7" email-validator pyjwt argon2-cffi python-multipart pytest httpx pg8000 pgserver
+.\.venv\Scripts\python.exe -m pip install "sqlalchemy>=2.0.36,<2.1" "fastapi>=0.115,<1" uvicorn alembic "pydantic>=2.9,<3" "pydantic-settings>=2.7" email-validator pyjwt argon2-cffi python-multipart openpyxl pillow pillow-heif pdfplumber pytesseract python-docx xlrd google-genai boto3 pytest httpx pg8000 pgserver
 .\.venv\Scripts\python.exe scripts\local_db.py start
 $env:DATABASE_URL = "postgresql+pg8000://retailfy:retailfy@localhost:5433/retailfy"
 .\.venv\Scripts\alembic.exe upgrade head
@@ -83,3 +82,26 @@ docker compose exec api python -m app.seed.gst_rates --as-of 2026-04-01
 `--prune` also deletes rows that are no longer in the file. Sources: 56th GST Council release (PIB, 3 Sep 2025;
 goods from 22 Sep 2025) and the tobacco/pan masala notifications effective 1 Feb 2026. The app tells users to
 confirm by HSN on the CBIC site.
+
+## Invoice scanning (AI)
+
+Set `GEMINI_API_KEY` (from https://aistudio.google.com/apikey) and `GEMINI_MODEL` in `.env` — the default is
+`gemini-3.8-flash`, the latest stable Flash model (check https://ai.google.dev/gemini-api/docs/models when upgrading).
+All model calls go through `app/llm` (`LLMProvider` → `GeminiProvider`); `LLM_PROVIDER=none` turns AI off.
+
+How a file is processed (`app/extraction`):
+
+1. **Detect** the type from its content (not the extension) — JPG/PNG/WEBP/HEIC, PDF, XLSX/XLS/CSV, DOCX, TXT;
+   anything else is rejected. Max 20 MB per file, 10 files per upload.
+2. **Store** the original (photos re-encoded without EXIF, so GPS location is removed; HEIC becomes JPEG).
+3. **Prepare**: text PDFs → text (pdfplumber); scanned PDFs → sent to Gemini as PDF; photos → rotated and resized to
+   ≤1800 px; Excel/CSV → CSV text; Word → text.
+4. **Extract** with Gemini structured output (`response_schema` = `ExtractedInvoice`), in a background job.
+5. **Check**: your shop's GSTIN/name decides sale vs purchase and the states decide CGST+SGST vs IGST; GSTINs are
+   checksum-validated; dates sanity-checked; GST-inclusive prices converted; totals recomputed and compared with the
+   printed total (>1 % = warning; ≤ ₹1 becomes round-off).
+6. **Review**: the draft opens next to the original; nothing is saved until you press Save.
+
+Without a key, files are still stored and you type the details. With Tesseract installed (it is in the Docker image),
+text read from photos/scans is shown beside the form; `OCR_FIRST=true` sends that text to Gemini instead of the image
+(cheaper, less accurate).

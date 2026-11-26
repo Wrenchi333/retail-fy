@@ -33,9 +33,14 @@ class Settings(BaseSettings):
     s3_secret_key: SecretStr | None = None
     s3_region: str = "us-east-1"
 
+    # gemini | none. Model and key come from the environment only.
     llm_provider: str = "gemini"
     gemini_api_key: SecretStr | None = None
     gemini_model: str | None = None
+    # Tesseract OCR fallback: path to the binary if it isn't on PATH; OCR photos first and send text (cheaper).
+    tesseract_cmd: str | None = None
+    ocr_first: bool = False
+    max_files_per_upload: int = 10
 
     @field_validator("allowed_origins", mode="before")
     @classmethod

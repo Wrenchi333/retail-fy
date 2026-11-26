@@ -1,19 +1,34 @@
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from app.api.deps import DbSession
-from app.api.routes import analytics, auth, gst_rates, invoices
+from app.api.routes import analytics, auth, gst_rates, invoices, uploads
 from app.config import get_settings
 from app.db import CrossShopWriteError
 
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    from app.extraction.pipeline import fail_interrupted_jobs
+
+    try:
+        fail_interrupted_jobs()
+    except Exception:  # DB not migrated yet etc. — never block startup
+        logging.getLogger(__name__).exception("Could not clean up interrupted jobs")
+    yield
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
         title=f"{settings.app_name} API",
+        lifespan=lifespan,
         docs_url="/docs" if settings.environment != "prod" else None,
         redoc_url=None,
     )
@@ -39,6 +54,7 @@ def create_app() -> FastAPI:
     app.include_router(gst_rates.router)
     app.include_router(invoices.router)
     app.include_router(analytics.router)
+    app.include_router(uploads.router)
     return app
 
 

@@ -237,7 +237,7 @@ export function Calculator() {
             type="button"
             onClick={copy}
             disabled={!value}
-            className="-mr-2 -mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 text-sm font-semibold hover:bg-white/10 disabled:opacity-40"
+            className="-mr-2 -mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 text-sm font-semibold hover:bg-current/10 disabled:opacity-40"
           >
             {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
             {copied ? "Copied" : "Copy"}
@@ -251,7 +251,7 @@ export function Calculator() {
           {value ? `incl. ${inr(value.tax)} GST at ${pct(value.rate)}` : "Enter a price to see the breakdown"}
         </p>
 
-        <dl className="mt-5 divide-y divide-white/15 border-t border-white/15 text-[15px]">
+        <dl className="mt-5 divide-y divide-current/15 border-t border-current/15 text-[15px]">
           <Row label="Price before GST" value={value ? inr(value.taxable) : "—"} />
           {supply === "intra" ? (
             <>
@@ -266,7 +266,7 @@ export function Calculator() {
         </dl>
 
         {showPerUnit && value && (
-          <div className="mt-5 rounded-lg bg-white/10 p-4">
+          <div className="mt-5 rounded-lg bg-current/10 p-4">
             <p className="text-sm font-semibold uppercase tracking-wider opacity-70">Per unit</p>
             <dl className="mt-2 grid grid-cols-3 gap-2 text-center">
               <Mini label="Before GST" value={inr(value.perUnit.taxable)} />

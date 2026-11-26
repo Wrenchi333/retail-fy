@@ -26,6 +26,8 @@ export type InvoiceDraft = {
   party_name: string;
   party_gstin: string;
   party_state_code: string;
+  /** Used only when the party's state is unknown (e.g. the bill shows IGST but no GSTIN). */
+  supply_type: "" | "intra" | "inter";
   expense_category: string;
   payment_status: PaymentStatus;
   due_date: string;
@@ -48,6 +50,7 @@ export function emptyDraft(kind: Kind = "sale"): InvoiceDraft {
     party_name: "",
     party_gstin: "",
     party_state_code: "",
+    supply_type: "",
     expense_category: kind === "expense" ? "Other" : "",
     payment_status: "paid",
     due_date: "",
@@ -68,6 +71,7 @@ export function draftFromInvoice(inv: Invoice): InvoiceDraft {
     party_name: inv.party_name ?? "",
     party_gstin: inv.party_gstin ?? "",
     party_state_code: inv.party_state_code ?? "",
+    supply_type: inv.party_state_code ? "" : inv.supply_type,
     expense_category: inv.expense_category ?? "",
     payment_status: inv.payment_status,
     due_date: inv.due_date ?? "",
@@ -177,7 +181,7 @@ export function InvoiceForm({
   // Party state: chosen, else from the GSTIN. Inter-state when it differs from the shop's state.
   const gstinState = /^\d{2}/.test(d.party_gstin.trim()) ? d.party_gstin.trim().slice(0, 2) : "";
   const partyState = d.party_state_code || gstinState;
-  const interState = !!partyState && partyState !== me.shop.state_code;
+  const interState = partyState ? partyState !== me.shop.state_code : d.supply_type === "inter";
 
   const totals = useMemo(() => invoiceTotals(d.lines, interState, d.round_off), [d.lines, interState, d.round_off]);
   const printed = d.printed_total.trim() ? paiseFrom(d.printed_total.replace(/,/g, "")) : null;
@@ -206,7 +210,7 @@ export function InvoiceForm({
 
   const partyLabel = PARTY_LABEL[d.kind];
   return (
-    <form onSubmit={submit} noValidate className="space-y-6">
+    <form onSubmit={submit} noValidate className="@container space-y-6">
       {banner}
       {formError && <Alert>{formError}</Alert>}
 
@@ -225,7 +229,7 @@ export function InvoiceForm({
           ]}
           className="max-w-md"
         />
-        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-5 grid gap-4 @lg:grid-cols-2 @3xl:grid-cols-3">
           <TextField label="Invoice / bill no." value={d.invoice_number} onChange={(e) => set("invoice_number", e.target.value)} maxLength={64} error={errors.invoice_number} />
           <TextField label="Date" type="date" value={d.date} max={todayIso()} onChange={(e) => set("date", e.target.value)} error={errors.date} />
           {d.kind === "expense" && (
@@ -248,7 +252,7 @@ export function InvoiceForm({
           <SelectField
             label={`${partyLabel} state`}
             value={partyState}
-            onChange={(e) => set("party_state_code", e.target.value)}
+            onChange={(e) => setD((p) => ({ ...p, party_state_code: e.target.value, supply_type: "" }))}
             error={errors.party_state_code}
           >
             <option value="">Same as my shop</option>
@@ -264,7 +268,7 @@ export function InvoiceForm({
         </p>
       </section>
 
-      <section aria-labelledby="lines-heading" className="rounded-xl border border-border p-4 sm:p-6">
+      <section aria-labelledby="lines-heading" className="@container rounded-xl border border-border p-4 sm:p-6">
         <div className="mb-3 flex items-center justify-between">
           <h2 id="lines-heading" className="font-display text-lg">
             Items
@@ -274,7 +278,7 @@ export function InvoiceForm({
         {errors.lines && <p className="mb-3 text-sm text-negative">{errors.lines}</p>}
 
         {/* Column headings on wide screens; each field keeps its own label for screen readers */}
-        <div className="hidden gap-2 border-b border-border pb-2 text-xs font-semibold uppercase tracking-wider text-muted lg:grid lg:grid-cols-[minmax(0,3fr)_5.5rem_5rem_4.5rem_7rem_6rem_7rem_2.75rem]" aria-hidden>
+        <div className="hidden gap-2 border-b border-border pb-2 text-xs font-semibold uppercase tracking-wider text-muted @4xl:grid @4xl:grid-cols-[minmax(0,3fr)_5.5rem_5rem_4.5rem_7rem_6rem_7rem_2.75rem]" aria-hidden>
           <span>Item</span>
           <span>HSN</span>
           <span>Qty</span>
@@ -292,11 +296,11 @@ export function InvoiceForm({
             const gstOptions = [...GST_OPTIONS, ...OLD_GST_OPTIONS];
             if (l.gst_percent && !gstOptions.includes(l.gst_percent)) gstOptions.push(l.gst_percent);
             return (
-              <li key={l.key} className="grid grid-cols-2 gap-x-3 gap-y-3 py-4 sm:grid-cols-4 lg:grid-cols-[minmax(0,3fr)_5.5rem_5rem_4.5rem_7rem_6rem_7rem_2.75rem] lg:items-start lg:gap-2 lg:py-3">
-                <div className="col-span-2 sm:col-span-4 lg:col-span-1">
+              <li key={l.key} className="grid grid-cols-2 gap-x-3 gap-y-3 py-4 @md:grid-cols-4 @4xl:grid-cols-[minmax(0,3fr)_5.5rem_5rem_4.5rem_7rem_6rem_7rem_2.75rem] @4xl:items-start @4xl:gap-2 @4xl:py-3">
+                <div className="col-span-2 @md:col-span-4 @4xl:col-span-1">
                   <LineNameInput
                     label={`Item ${i + 1}`}
-                    labelClassName="lg:sr-only"
+                    labelClassName="@4xl:sr-only"
                     value={l.name}
                     suggest={d.kind !== "expense"}
                     error={err("name")}
@@ -337,11 +341,11 @@ export function InvoiceForm({
                     </select>
                   )}
                 </Cell>
-                <div className="flex min-h-11 flex-col justify-center sm:col-span-1 lg:items-end">
-                  <span className="text-xs text-muted lg:sr-only">Amount</span>
+                <div className="flex min-h-11 flex-col justify-center @md:col-span-1 @4xl:items-end">
+                  <span className="text-xs text-muted @4xl:sr-only">Amount</span>
                   <span className="tabular font-semibold">{lineTotal == null ? "—" : inr(lineTotal)}</span>
                 </div>
-                <div className="col-span-2 flex justify-end sm:col-span-1 lg:col-span-1">
+                <div className="col-span-2 flex justify-end @md:col-span-1 @4xl:col-span-1">
                   <button
                     type="button"
                     onClick={() => setD((p) => ({ ...p, lines: p.lines.length > 1 ? p.lines.filter((_, j) => j !== i) : [newLine()] }))}
@@ -360,7 +364,7 @@ export function InvoiceForm({
         </Button>
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="grid gap-6 @4xl:grid-cols-[minmax(0,1fr)_24rem]">
         <section aria-labelledby="pay-heading" className="space-y-4 rounded-xl border border-border p-4 sm:p-6">
           <h2 id="pay-heading" className="font-display text-lg">
             Payment &amp; notes
@@ -390,7 +394,7 @@ export function InvoiceForm({
           <h2 id="tot-heading" className="text-sm font-semibold uppercase tracking-wider opacity-70">
             Totals
           </h2>
-          <dl className="mt-3 divide-y divide-white/15 text-[15px]">
+          <dl className="mt-3 divide-y divide-current/15 text-[15px]">
             <Row label="Before GST" value={inr(totals.taxable)} />
             {interState ? (
               <Row label="IGST" value={inr(totals.igst)} />
@@ -423,12 +427,12 @@ export function InvoiceForm({
                   value={d.round_off}
                   onChange={(e) => set("round_off", e.target.value)}
                   aria-invalid={!!errors.round_off}
-                  className="min-h-10 w-24 rounded-md border border-white/25 bg-transparent px-2 text-right tabular"
+                  className="min-h-10 w-24 rounded-md border border-current/25 bg-transparent px-2 text-right tabular"
                 />
               </dd>
             </div>
           </dl>
-          <div className="mt-2 flex items-baseline justify-between border-t border-white/25 pt-3">
+          <div className="mt-2 flex items-baseline justify-between border-t border-current/25 pt-3">
             <span className="font-semibold">Total</span>
             <span className="font-display text-2xl" aria-live="polite">
               {inr(totals.total)}
@@ -445,7 +449,7 @@ export function InvoiceForm({
               onChange={(e) => set("printed_total", e.target.value)}
               aria-invalid={!!errors.printed_total || mismatch}
               aria-describedby={mismatch ? "mismatch-note" : undefined}
-              className="block min-h-11 w-full rounded-lg border border-white/25 bg-transparent px-3 text-base tabular"
+              className="block min-h-11 w-full rounded-lg border border-current/25 bg-transparent px-3 text-base tabular"
             />
             {errors.printed_total && <p className="mt-1 text-sm">{errors.printed_total}</p>}
             {mismatch && printed != null && (
@@ -482,7 +486,7 @@ function Cell({ label, error, children }: { label: string; error?: string; child
   const id = useId();
   return (
     <div className="min-w-0">
-      <label htmlFor={id} className="mb-1 block text-sm font-semibold lg:sr-only">
+      <label htmlFor={id} className="mb-1 block text-sm font-semibold @4xl:sr-only">
         {label}
       </label>
       {children(id)}

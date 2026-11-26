@@ -156,7 +156,7 @@ export default function DashboardPage() {
                   <dt className="opacity-80">Input tax credit</dt>
                   <dd className="tabular">− {formatINR(n(d.month.itc))}</dd>
                 </div>
-                <div className="flex items-baseline justify-between gap-3 border-t border-white/25 pt-3">
+                <div className="flex items-baseline justify-between gap-3 border-t border-current/25 pt-3">
                   <dt className="font-semibold">{n(d.month.net_gst_payable) < 0 ? "Credit" : "Net payable"}</dt>
                   <dd className="font-display text-2xl">{formatINR(Math.abs(n(d.month.net_gst_payable)))}</dd>
                 </div>

@@ -10,6 +10,7 @@ from app.models import Product
 from app.schemas.invoice import EXPENSE_CATEGORIES, InvoiceIn, InvoiceOut, InvoicePage, ProductOut
 from app.services.invoices import (
     InvoiceNotFound,
+    UploadLinkError,
     create_invoice,
     delete_invoice,
     get_invoice,
@@ -46,7 +47,10 @@ def invoices(
 
 @router.post("/invoices", response_model=InvoiceOut, status_code=status.HTTP_201_CREATED)
 def create(body: InvoiceIn, ctx: CurrentCtx) -> InvoiceOut:
-    invoice = create_invoice(ctx.db, ctx.shop, ctx.user.id, body)
+    try:
+        invoice = create_invoice(ctx.db, ctx.shop, ctx.user.id, body)
+    except UploadLinkError as e:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from None
     ctx.db.commit()
     return to_out(get_invoice(ctx.db, invoice.id))
 
@@ -65,6 +69,8 @@ def update(invoice_id: uuid.UUID, body: InvoiceIn, ctx: CurrentCtx) -> InvoiceOu
         update_invoice(ctx.db, ctx.shop, invoice_id, body)
     except InvoiceNotFound:
         raise _not_found() from None
+    except UploadLinkError as e:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from None
     ctx.db.commit()
     return to_out(get_invoice(ctx.db, invoice_id))
 

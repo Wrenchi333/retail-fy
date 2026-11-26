@@ -74,6 +74,8 @@ class InvoiceIn(BaseModel):
     printed_total: Decimal | None = Field(default=None, ge=0, le=Decimal("999999999999"))
     round_off: Decimal = Field(default=Decimal(0), ge=-10, le=10)
     lines: list[InvoiceLineIn] = Field(min_length=1, max_length=200)
+    # Set when saving a reviewed scan: links the stored original file to the invoice.
+    upload_id: uuid.UUID | None = None
 
     @field_validator("date")
     @classmethod

@@ -8,7 +8,7 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.dates import today_ist
-from app.models import Invoice, InvoiceItem, Shop
+from app.models import Invoice, InvoiceItem, Shop, Upload
 from app.schemas.invoice import InvoiceCounts, InvoiceIn, InvoiceOut, InvoicePage, InvoiceSummary
 from app.services.gst_math import compute_invoice, compute_line, supply_type_for, total_mismatch
 from app.services.products import ProductMatcher, clean_hsn
@@ -16,6 +16,22 @@ from app.services.products import ProductMatcher, clean_hsn
 
 class InvoiceNotFound(LookupError):
     pass
+
+
+class UploadLinkError(ValueError):
+    pass
+
+
+def _link_upload(db: Session, invoice: Invoice, upload_id: uuid.UUID | None) -> None:
+    if upload_id is None or upload_id == invoice.upload_id:
+        return
+    if db.get(Upload, upload_id) is None:  # scoped: another shop's upload looks missing
+        raise UploadLinkError("That uploaded file wasn't found")
+    taken = db.scalar(select(Invoice.id).where(Invoice.upload_id == upload_id, Invoice.id != invoice.id))
+    if taken:
+        raise UploadLinkError("This scanned file is already saved as another invoice")
+    invoice.upload_id = upload_id
+    invoice.source = "upload"
 
 
 def _apply(db: Session, shop: Shop, invoice: Invoice, data: InvoiceIn) -> Invoice:
@@ -87,6 +103,7 @@ def to_out(inv: Invoice) -> InvoiceOut:
 def create_invoice(db: Session, shop: Shop, user_id: uuid.UUID | None, data: InvoiceIn, source: str = "manual") -> Invoice:
     invoice = Invoice(source=source, created_by=user_id)
     _apply(db, shop, invoice, data)
+    _link_upload(db, invoice, data.upload_id)
     db.add(invoice)
     db.flush()
     return invoice
@@ -102,6 +119,7 @@ def get_invoice(db: Session, invoice_id: uuid.UUID) -> Invoice:
 def update_invoice(db: Session, shop: Shop, invoice_id: uuid.UUID, data: InvoiceIn) -> Invoice:
     invoice = get_invoice(db, invoice_id)
     _apply(db, shop, invoice, data)
+    _link_upload(db, invoice, data.upload_id)
     db.flush()
     return invoice
 

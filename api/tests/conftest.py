@@ -16,6 +16,9 @@ if not _test_url:
 os.environ["DATABASE_URL"] = _test_url
 os.environ["ENVIRONMENT"] = "test"
 os.environ["ALLOWED_ORIGINS"] = "http://testserver,http://localhost:3001"
+os.environ["STORAGE_BACKEND"] = "local"
+os.environ["UPLOAD_DIR"] = __import__("tempfile").mkdtemp(prefix="retailfy-test-uploads-")
+os.environ["LLM_PROVIDER"] = "none"  # tests never call a real model; they patch in fakes
 
 from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402
@@ -53,6 +56,9 @@ def _clean_tables():
     with get_engine().begin() as conn:
         conn.execute(text(f"TRUNCATE {tables} CASCADE"))
     login_limiter.reset()
+    from app.api.routes.uploads import upload_limiter
+
+    upload_limiter.reset()
 
 
 @pytest.fixture

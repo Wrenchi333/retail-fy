@@ -171,7 +171,14 @@ function InvoiceView() {
                 <PaymentBadge inv={inv} />
                 {inv.due_date && <span className="block text-sm text-muted">Due {formatDate(inv.due_date)}</span>}
               </Detail>
-              <Detail label="Added">{inv.source === "upload" ? "Scanned bill" : inv.source === "seed" ? "Demo data" : "By hand"}</Detail>
+              <Detail label="Added">
+                {inv.source === "upload" ? "Scanned bill" : inv.source === "seed" ? "Demo data" : "By hand"}
+                {inv.upload_id && (
+                  <a href={`/api/uploads/${inv.upload_id}/file`} target="_blank" rel="noreferrer" className="ml-2 font-semibold text-accent underline">
+                    View original
+                  </a>
+                )}
+              </Detail>
               {inv.notes && <Detail label="Notes"><span className="whitespace-pre-wrap">{inv.notes}</span></Detail>}
             </dl>
           </section>
