@@ -2,6 +2,7 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 
 import { MORE } from "@/components/nav";
+import { InstallApp } from "@/components/pwa";
 import { PageHeader } from "@/components/ui";
 
 export default function MorePage() {
@@ -19,6 +20,9 @@ export default function MorePage() {
           </li>
         ))}
       </ul>
+      <div className="mt-6">
+        <InstallApp />
+      </div>
     </>
   );
 }

@@ -4,6 +4,8 @@ import { LogOut } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { useSession } from "@/components/AppShell";
+import { InstallApp } from "@/components/pwa";
+import { ThemePicker } from "@/components/ThemeControls";
 import { Alert, Button, PageHeader, SelectField, TextField } from "@/components/ui";
 import { api, ApiError, type Shop, type State } from "@/lib/api";
 import { fieldErrors, gstinSchema } from "@/lib/validation";
@@ -113,6 +115,19 @@ export default function SettingsPage() {
             <p className="text-sm text-muted">Only the shop owner can change these details.</p>
           )}
         </form>
+      </section>
+
+      <section aria-labelledby="look-heading" className="mt-6 max-w-2xl rounded-xl border border-border p-5 sm:p-6">
+        <h2 id="look-heading" className="font-display text-lg">
+          Display
+        </h2>
+        <div className="mt-4">
+          <ThemePicker />
+        </div>
+        <p className="mt-2 text-sm text-muted">System follows your phone or computer setting.</p>
+        <div className="mt-4">
+          <InstallApp />
+        </div>
       </section>
 
       <section aria-labelledby="account-heading" className="mt-6 max-w-2xl rounded-xl border border-border p-5 sm:p-6">

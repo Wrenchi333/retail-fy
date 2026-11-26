@@ -411,7 +411,7 @@ export function InvoiceForm({
                 </label>
                 <button
                   type="button"
-                  className="ml-2 min-h-8 text-xs underline opacity-70 hover:opacity-100"
+                  className="ml-1 inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-xs underline opacity-70 hover:opacity-100"
                   onClick={() => {
                     const ro = rupeeRoundOff(totals.taxable + totals.tax);
                     set("round_off", (ro / 100).toFixed(2));
@@ -427,7 +427,7 @@ export function InvoiceForm({
                   value={d.round_off}
                   onChange={(e) => set("round_off", e.target.value)}
                   aria-invalid={!!errors.round_off}
-                  className="min-h-10 w-24 rounded-md border border-current/25 bg-transparent px-2 text-right tabular"
+                  className="min-h-11 w-24 rounded-md border border-current/25 bg-transparent px-2 text-right tabular"
                 />
               </dd>
             </div>

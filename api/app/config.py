@@ -46,6 +46,16 @@ class Settings(BaseSettings):
     ocr_first: bool = False
     max_files_per_upload: int = 10
 
+    @field_validator("database_url", "test_database_url", mode="before")
+    @classmethod
+    def _driver(cls, raw):
+        """Hosting platforms hand out postgres:// URLs; SQLAlchemy needs the driver named."""
+        if isinstance(raw, str):
+            for prefix in ("postgres://", "postgresql://"):
+                if raw.startswith(prefix):
+                    return "postgresql+psycopg://" + raw[len(prefix):]
+        return raw
+
     @field_validator("gemini_fallback_models", mode="before")
     @classmethod
     def _split_models(cls, raw):

@@ -1,52 +1,61 @@
 # Retail-FY
 
-Sales, profit and GST for small Indian retailers (kirana and general stores) — phone and desktop.
+Sales, profit and GST for small Indian retailers — kirana and general stores — on a phone or a laptop.
 
-- **web/** — Next.js 15 + TypeScript + Tailwind (port 3001)
-- **api/** — FastAPI + SQLAlchemy 2 + Alembic (port 8001)
-- **Postgres 16**, MinIO (S3) for file storage
+- **Scan any bill** (photo, PDF, Excel/CSV, Word, text): Gemini reads it, the app checks GST maths and GSTINs, you
+  review and save.
+- **Profit & loss** by day, week, month and Indian financial year, with product margins, CSV/Excel export and a
+  dashboard that leads with the month's result.
+- **GST** calculator and a GST 2.0 rate table for ~100 common retail items.
+- **Assistant** for GST, profit, stock and loans that answers from the shop's own numbers, in English, Hindi or
+  Hinglish.
+- Installable as an app (PWA), dark mode, works at 360 px and up.
 
-Architecture, folder structure and DB schema: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+| Part | Stack |
+|---|---|
+| `web/` | Next.js 15 (App Router) · TypeScript · Tailwind 4 · Recharts · PWA |
+| `api/` | FastAPI · SQLAlchemy 2 · Alembic · Pydantic v2 · Python 3.12 |
+| Data | PostgreSQL 16 · S3-compatible storage (MinIO locally) |
+| AI | Google Gemini via `google-genai` (invoice extraction + chat with function calling) · Tesseract OCR fallback |
 
-> Status: **Phase 5** — everything through the assistant: auth and demo data, GST calculator and rate table, invoices,
-> P&L analytics and dashboard, invoice scanning with Gemini, and the chat assistant. Next: PWA/mobile polish, dark-mode
-> toggle, Playwright tests and full deployment docs (6).
+Architecture, folder layout and database schema: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-**How profit is counted:** sales − purchases − expenses for the period, all before GST (cash basis, no stock
-adjustment). GST paid to unregistered parties can't be claimed, so it counts as a cost; GST on bills from
-GSTIN-registered suppliers is input tax credit. Net GST payable = GST on sales − ITC.
+---
 
-## Run with Docker (recommended)
+## 1. Run it with Docker (recommended)
 
-Needs Docker Desktop (Windows: WSL 2 backend).
+Needs Docker Desktop (on Windows, with the WSL 2 backend).
 
 ```powershell
-copy .env.example .env
+copy .env.example .env        # then put your GEMINI_API_KEY in .env (optional — see §4)
 docker compose up --build
 ```
 
-Then, in a second terminal, load the demo shop:
-
 ```powershell
-docker compose exec api python -m app.seed.demo
+docker compose exec api python -m app.seed.demo     # demo kirana store, ~5 months of data
 ```
 
-Open http://localhost:3001 and sign in with **demo@retailfy.test** / **demo-kirana-2026**
-(a local demo account created by the seed script). API docs: http://localhost:8001/docs.
+| What | Where |
+|---|---|
+| App | http://localhost:3001 — sign in as **demo@retailfy.test** / **demo-kirana-2026** (local demo account) |
+| API docs | http://localhost:8001/docs |
+| MinIO console | http://localhost:9001 (retailfy / retailfy-dev-secret) |
+| Postgres | localhost:5433, user/password/db `retailfy` |
 
-Tests: `docker compose exec api pytest` (backend) and `cd web; npm.cmd test` (calculator maths, money formatting).
+The API container migrates the database and loads the GST rate table every time it starts. Host ports avoid 3000/8000
+so another app can run alongside.
 
-## Run without Docker (Windows)
+## 2. Run it without Docker (Windows)
 
-Windows Smart App Control blocks some compiled Python packages (psycopg, SQLAlchemy 2.1's extensions), so the
-native setup uses SQLAlchemy 2.0 (pure-Python fallback), the pure-Python `pg8000` driver and an embedded Postgres 16
-from the `pgserver` package.
+Windows Smart App Control blocks some compiled Python packages (psycopg, SQLAlchemy 2.1's extensions). The native setup
+therefore uses SQLAlchemy 2.0 (pure-Python fallback), the pure-Python `pg8000` driver, and an embedded Postgres 16 from
+the `pgserver` package. Needs Python 3.11+ and Node 20+.
 
 ```powershell
 cd api
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install "sqlalchemy>=2.0.36,<2.1" "fastapi>=0.115,<1" uvicorn alembic "pydantic>=2.9,<3" "pydantic-settings>=2.7" email-validator pyjwt argon2-cffi python-multipart openpyxl pillow pillow-heif pdfplumber pytesseract python-docx xlrd google-genai boto3 pytest httpx pg8000 pgserver
-.\.venv\Scripts\python.exe scripts\local_db.py start
+.\.venv\Scripts\python.exe scripts\local_db.py start          # Postgres on 127.0.0.1:5433
 $env:DATABASE_URL = "postgresql+pg8000://retailfy:retailfy@localhost:5433/retailfy"
 .\.venv\Scripts\alembic.exe upgrade head
 .\.venv\Scripts\python.exe -m app.seed.gst_rates
@@ -60,67 +69,113 @@ npm.cmd install
 $env:API_INTERNAL_URL = "http://localhost:8001"; npm.cmd run dev -- -p 3001
 ```
 
-Tests: `$env:TEST_DATABASE_URL = "postgresql+pg8000://retailfy:retailfy@localhost:5433/retailfy_test"; .\.venv\Scripts\python.exe -m pytest`
+To use Gemini natively, set `GEMINI_API_KEY` (and the other AI variables) in the same PowerShell window before starting
+uvicorn.
 
-## Demo data
+## 3. Environment variables
 
-`python -m app.seed.demo` creates *Shree Ganesh Kirana Stores* (Pune, Maharashtra) with ~5 months of data ending
-today: ~30 walk-in bills a day (busier on weekends, Ganesh Chaturthi, Navratri and Diwali), twice-weekly restocking
-from three distributors (one in Gujarat → IGST), and monthly rent, salary, internet, packaging and electricity.
-`--reset` deletes and recreates it.
+The API reads these from the environment (Docker Compose loads `.env`). Defaults are for local development.
 
-## GST rate table
+| Variable | Default | Notes |
+|---|---|---|
+| `APP_NAME` | `Retail-FY` | Name used by the API (the web app's name is `APP_NAME` in `web/src/lib/brand.ts`). |
+| `ENVIRONMENT` | `dev` | `prod` refuses to start without a real `JWT_SECRET` and hides `/docs`. |
+| `DATABASE_URL` | local Postgres | `postgres://…` URLs from hosts are accepted and given the `psycopg` driver. |
+| `JWT_SECRET` | dev-only value | 32+ random characters in production. |
+| `JWT_EXPIRE_MINUTES` | `10080` | Sign-in lasts 7 days. |
+| `COOKIE_SECURE` | `false` | `true` in production (HTTPS). |
+| `ALLOWED_ORIGINS` | `http://localhost:3001` | Comma-separated web origins allowed to POST/PUT/DELETE (CSRF guard). |
+| `STORAGE_BACKEND` | `local` | `local` (folder `UPLOAD_DIR`) or `s3`. |
+| `UPLOAD_DIR` | `./uploads` | Local storage folder. |
+| `MAX_UPLOAD_MB` / `MAX_FILES_PER_UPLOAD` | `20` / `10` | Upload limits. |
+| `S3_ENDPOINT_URL`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_REGION` | MinIO values | Any S3-compatible service (AWS S3, Cloudflare R2, MinIO). |
+| `LLM_PROVIDER` | `gemini` | `none` turns AI off (scans become manual entry; the assistant is disabled). |
+| `GEMINI_API_KEY` | — | From https://aistudio.google.com/apikey. Never commit it. |
+| `GEMINI_MODEL` | `gemini-3.8-flash` | Latest stable Flash as of Nov 2026; check https://ai.google.dev/gemini-api/docs/models. |
+| `GEMINI_FALLBACK_MODELS` | `gemini-4-hydrogen,gemini-3.5-flash-lite` | Tried at once if the main model is overloaded or out of quota. |
+| `GEMINI_THINKING_LEVEL` | `low` | Fast enough for a bill in a few seconds; dropped automatically if a model rejects it. |
+| `OCR_FIRST` / `TESSERACT_CMD` | `false` / — | OCR photos locally and send text to Gemini (cheaper); path to `tesseract` if not on PATH. |
 
-The rate table lives in `api/app/seed/data/gst_rates.csv` (≈100 common retail items under GST 2.0, with the earlier
-rate, a note and Hindi/brand search words). Docker loads it on every API start. To change rates without a deploy,
-edit the CSV (row order = display order) and run:
+The web app needs one variable: **`API_INTERNAL_URL`** — where Next.js forwards `/api/*` (e.g. `http://api:8000` in
+Docker, `https://your-api.onrender.com` in production). It is read at build time.
 
-```powershell
-docker compose exec api python -m app.seed.gst_rates --as-of 2026-04-01
-```
+## 4. Demo data, GST rates and AI
 
-`--prune` also deletes rows that are no longer in the file. Sources: 56th GST Council release (PIB, 3 Sep 2025;
-goods from 22 Sep 2025) and the tobacco/pan masala notifications effective 1 Feb 2026. The app tells users to
-confirm by HSN on the CBIC site.
+- `python -m app.seed.demo [--reset]` creates *Shree Ganesh Kirana Stores* (Pune) with ~5 months of data ending today:
+  ~30 bills a day with festival peaks, twice-weekly restocking from three distributors (one in Gujarat → IGST) and
+  monthly rent, salary, internet, packaging and electricity.
+- `python -m app.seed.gst_rates [--as-of YYYY-MM-DD] [--prune]` loads `api/app/seed/data/gst_rates.csv` (GST 2.0 from
+  the 56th GST Council release; tobacco/pan masala from 1 Feb 2026). Edit the CSV and re-run to update rates without a
+  deploy; row order is display order.
+- **Gemini free tier** allows about 20 requests per model per day. A scanned bill uses 1; a chat answer that looks
+  something up uses 2. The fallback models stretch this for a demo, but a shop using the app daily needs a billed key.
 
-## Invoice scanning (AI)
+### How scanning works
 
-Set `GEMINI_API_KEY` (from https://aistudio.google.com/apikey) and `GEMINI_MODEL` in `.env` — the default is
-`gemini-3.8-flash`, the latest stable Flash model (check https://ai.google.dev/gemini-api/docs/models when upgrading).
-All model calls go through `app/llm` (`LLMProvider` → `GeminiProvider`); `LLM_PROVIDER=none` turns AI off.
-`GEMINI_FALLBACK_MODELS` (default `gemini-4-hydrogen`) is tried at once when the main model is overloaded (503) or
-the key is out of quota for it; `GEMINI_THINKING_LEVEL=low` keeps a bill to a few seconds. Measured with a real key:
-3.6–17 s per bill across photo, scanned PDF, text PDF, Excel and Word, all read correctly.
+1. Type detected from the file's content; photos re-encoded without EXIF (GPS removed); HEIC → JPEG.
+2. Text PDFs → text; scanned PDFs sent to Gemini as PDF; photos rotated and resized to ≤1800 px; Excel/CSV → CSV text;
+   Word → text.
+3. Gemini structured output (`response_schema` = `ExtractedInvoice`) in a background job.
+4. Checks: your GSTIN/name decides sale vs purchase; states decide CGST+SGST vs IGST; GSTIN checksum; date sanity;
+   GST-inclusive prices converted; totals recomputed and compared with the printed total (>1 % warns, ≤ ₹1 becomes
+   round-off).
+5. Review screen beside the original; nothing is saved until you press Save.
 
-How a file is processed (`app/extraction`):
+### How the assistant works
 
-1. **Detect** the type from its content (not the extension) — JPG/PNG/WEBP/HEIC, PDF, XLSX/XLS/CSV, DOCX, TXT;
-   anything else is rejected. Max 20 MB per file, 10 files per upload.
-2. **Store** the original (photos re-encoded without EXIF, so GPS location is removed; HEIC becomes JPEG).
-3. **Prepare**: text PDFs → text (pdfplumber); scanned PDFs → sent to Gemini as PDF; photos → rotated and resized to
-   ≤1800 px; Excel/CSV → CSV text; Word → text.
-4. **Extract** with Gemini structured output (`response_schema` = `ExtractedInvoice`), in a background job.
-5. **Check**: your shop's GSTIN/name decides sale vs purchase and the states decide CGST+SGST vs IGST; GSTINs are
-   checksum-validated; dates sanity-checked; GST-inclusive prices converted; totals recomputed and compared with the
-   printed total (>1 % = warning; ≤ ₹1 becomes round-off).
-6. **Review**: the draft opens next to the original; nothing is saved until you press Save.
+Six tools — `get_pl`, `top_products`, `product_margins`, `find_invoices`, `gst_rate_lookup`, `gst_due_summary` — run
+on a database session locked to the signed-in shop. Automatic function calling is off; the API runs the call → tool →
+response loop itself and streams the answer as server-sent events. Chats are saved per user. Limits: 20 messages per
+shop per 10 minutes, 200 per day.
 
-Without a key, files are still stored and you type the details. With Tesseract installed (it is in the Docker image),
-text read from photos/scans is shown beside the form; `OCR_FIRST=true` sends that text to Gemini instead of the image
-(cheaper, less accurate).
+## 5. Tests
 
-## Assistant (chat)
+| Suite | Command | Covers |
+|---|---|---|
+| API (pytest) | `docker compose exec api pytest` · natively: `$env:TEST_DATABASE_URL = "postgresql+pg8000://retailfy:retailfy@localhost:5433/retailfy_test"` then `.\.venv\Scripts\python.exe -m pytest` | GST maths, FY bucketing, P&L aggregation, extraction validation with a mocked Gemini client, file handling, chat loop, shop data isolation |
+| Web unit (Vitest) | `cd web; npm.cmd test` | Calculator maths, money formatting, invoice totals, SSE parsing |
+| End-to-end (Playwright) | `cd web; npm.cmd run e2e` | Upload → review → save and the P&L period switch on desktop and phone; PWA offline behaviour |
 
-`/assistant` answers questions about GST & taxation, profit & pricing, stock & accounts, and banking/loans/UPI — in
-English, Hindi or Hinglish, matching the user. It streams the answer (server-sent events) and saves each chat per user.
+The end-to-end suite builds the web app, starts its own API on port 8002 with AI switched off, and resets a separate
+`retailfy_e2e` database each run (created by `scripts/local_db.py` and by the Docker init script). It uses the installed
+Microsoft Edge (`PW_CHANNEL=chrome` for Chrome, or `PW_CHANNEL=` with `npx playwright install chromium`).
 
-For the shop's own numbers it calls tools that run on a DB session locked to the signed-in shop (`app/chat/tools.py`):
-`get_pl`, `top_products`, `product_margins`, `find_invoices`, `gst_rate_lookup`, `gst_due_summary`. The SDK's automatic
-function calling is off — `GeminiProvider.chat_stream` runs the call → tool → response loop itself, so no tool can run
-outside that scope. The system prompt carries today's date, the GST 2.0 slabs (0/5/18/40 %, 3 % gold and silver, from
-22 Sep 2025; tobacco 40 % from 1 Feb 2026) and the rules: never invent notification numbers or loan rates, and suggest
-confirming filings with a CA or the GST portal. Limits: 20 messages per shop per 10 minutes, 200 per day.
+## 6. Deploy
 
-**Gemini free tier:** about 20 requests per model per day. One chat answer that uses a tool takes 2 requests and a
-scanned bill takes 1, so the free tier runs out quickly in real use — fallback models help, but a billed key is needed
-for a shop using it every day.
+**Web → Vercel.** Import the repo, set **Root Directory = `web`**, and add `API_INTERNAL_URL` = your API's public URL
+(e.g. `https://retail-fy-api.onrender.com`). The browser only ever talks to the Vercel domain; `/api/*` is forwarded
+to the API, so the sign-in cookie stays first-party.
+
+**API + Postgres → Render** (or Railway).
+
+- *Render:* New → **Blueprint** → this repo. `render.yaml` creates the Docker service from `api/` and a Postgres 16
+  database. Fill in `ALLOWED_ORIGINS` (your Vercel URL), the S3 values and `GEMINI_API_KEY`.
+- *Railway:* new project → add **PostgreSQL** → add a service from this repo with **Root Directory = `api`** (it builds
+  the Dockerfile). Set `DATABASE_URL=${{Postgres.DATABASE_URL}}` and the variables below.
+
+The container migrates the database, loads GST rates and listens on `$PORT` by itself.
+
+Production checklist:
+
+- `ENVIRONMENT=prod`, a random `JWT_SECRET` (32+ chars), `COOKIE_SECURE=true`.
+- `ALLOWED_ORIGINS` = the exact web origin(s), e.g. `https://retail-fy.vercel.app`.
+- `STORAGE_BACKEND=s3` with a bucket (Render/Railway disks are wiped on redeploy). Cloudflare R2: endpoint
+  `https://<account>.r2.cloudflarestorage.com`, region `auto`.
+- A billed Gemini key for real use.
+- Load the demo data only on a demo instance: `python -m app.seed.demo` from the service shell.
+- One API instance: scan jobs run as in-process background tasks and the rate limits are in memory. Moving to several
+  instances means a real job queue and a shared limiter (e.g. Redis).
+
+Not yet verified on the hosts themselves: the Docker images haven't been built on this machine (no Docker installed),
+and chat streaming through Vercel's proxy should be checked once after the first deploy.
+
+## 7. Notes
+
+- Money is stored as `NUMERIC(14,2)`; all GST maths uses Decimal (API) or integer paise (browser) with half-up
+  rounding, so both sides agree to the paisa.
+- Every table has `shop_id`; a session-level guard adds `WHERE shop_id = …` to every ORM query and refuses writes to
+  another shop. Raw SQL (analytics) binds `shop_id` explicitly. Tests cover both.
+- Profit is cash-basis: sales − purchases − expenses, no stock adjustment.
+
+**Disclaimer:** GST figures and assistant answers are general guidance from saved data, not tax advice. Confirm rates by
+HSN on the CBIC site and filings with a Chartered Accountant or on gst.gov.in.

@@ -9,8 +9,30 @@ import { api, ApiError, type Me } from "@/lib/api";
 import { APP_NAME } from "@/lib/brand";
 
 import { isActive, SIDEBAR, TABS } from "./nav";
+import { clearCachedPages } from "./pwa";
+import { ThemeToggleButton } from "./ThemeControls";
 
 type Session = { me: Me; setMe: (me: Me) => void; signOut: () => Promise<void> };
+
+// Remembered on this device so a cached page (e.g. the calculator) still opens offline.
+// Only names and ids — no money data.
+const ME_KEY = "rfy-me";
+function rememberMe(me: Me | null) {
+  try {
+    if (me) localStorage.setItem(ME_KEY, JSON.stringify(me));
+    else localStorage.removeItem(ME_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+}
+function rememberedMe(): Me | null {
+  try {
+    const raw = localStorage.getItem(ME_KEY);
+    return raw ? (JSON.parse(raw) as Me) : null;
+  } catch {
+    return null;
+  }
+}
 const SessionContext = createContext<Session | null>(null);
 
 export function useSession(): Session {
@@ -35,20 +57,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [me, setMe] = useState<Me | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [offline, setOffline] = useState(false);
 
   const signOut = useCallback(async () => {
     await api("/api/auth/logout", { method: "POST" }).catch(() => undefined);
+    rememberMe(null);
+    clearCachedPages();
     router.replace("/login");
   }, [router]);
 
   useEffect(() => {
     api<Me>("/api/auth/me")
-      .then(setMe)
+      .then((m) => {
+        setMe(m);
+        rememberMe(m);
+      })
       .catch(async (e) => {
         if (e instanceof ApiError && e.status === 401) {
           // Stale cookie: clear it so middleware stops sending us back here.
+          rememberMe(null);
           await api("/api/auth/logout", { method: "POST" }).catch(() => undefined);
           router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+        } else if (e instanceof ApiError && e.status === 0 && rememberedMe()) {
+          // No connection: open with the remembered shop; pages that need data show their own errors.
+          setMe(rememberedMe());
+          setOffline(true);
         } else {
           setError(e instanceof Error ? e.message : "Something went wrong");
         }
@@ -115,6 +148,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             );
           })}
         </nav>
+        <ThemeToggleButton withLabel />
         <div className="mt-4 hidden border-t border-border pt-4 lg:block">
           <p className="truncate text-sm font-semibold">{me.shop.name}</p>
           <p className="truncate text-xs text-muted">{me.user.full_name}</p>
@@ -128,6 +162,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       <main id="main" className="min-w-0 px-4 pb-28 pt-5 sm:px-6 md:ml-20 md:pb-10 md:pt-8 lg:ml-60 lg:px-10">
+        {offline && (
+          <p role="status" className="mx-auto mb-4 max-w-6xl rounded-lg border border-border bg-surface px-3 py-2 text-sm">
+            You&apos;re offline. The GST calculator works; sales, invoices and scans need a connection.
+          </p>
+        )}
         <div className="mx-auto max-w-6xl">{children}</div>
       </main>
 

@@ -37,7 +37,9 @@ retail-fy/
         ├── app/(app)/          signed-in pages: dashboard, sales, invoices, scan, assistant,
         │                       calculator, rates, settings, more (mobile)
         ├── components/         AppShell (sidebar + mobile bottom tabs), UI primitives
-        └── lib/                brand.ts (APP_NAME), api.ts, money.ts, gst.ts
+        ├── lib/                brand.ts (APP_NAME), api.ts, money.ts, gst.ts, invoice.ts, chat.ts, theme.ts
+    ├── public/sw.js            service worker (never caches /api), offline.html, icons
+    └── e2e/                    Playwright: scan → review → save, P&L period switch, PWA offline
 ```
 
 ## Database schema (PostgreSQL 16)

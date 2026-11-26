@@ -55,10 +55,10 @@ def start() -> None:
         )
     if not psql("SELECT 1 FROM pg_roles WHERE rolname = 'retailfy'"):
         psql("CREATE ROLE retailfy LOGIN PASSWORD 'retailfy'")
-    for db in ("retailfy", "retailfy_test"):
+    for db in ("retailfy", "retailfy_test", "retailfy_e2e"):
         if not psql(f"SELECT 1 FROM pg_database WHERE datname = '{db}'"):
             psql(f"CREATE DATABASE {db} OWNER retailfy")
-    print(f"Postgres running on 127.0.0.1:{PORT} (databases retailfy, retailfy_test)")
+    print(f"Postgres running on 127.0.0.1:{PORT} (databases retailfy, retailfy_test, retailfy_e2e)")
 
 
 def stop() -> None:

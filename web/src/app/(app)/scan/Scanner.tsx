@@ -137,7 +137,10 @@ export function Scanner() {
         )}
       >
         <Upload className="mx-auto size-8 text-muted" aria-hidden />
-        <p className="mt-3 font-display text-lg">Drop bills here</p>
+        <p className="mt-3 font-display text-lg">
+          <span className="md:hidden">Add bills</span>
+          <span className="hidden md:inline">Drop bills here</span>
+        </p>
         <p className="mt-1 text-sm text-muted">
           JPG, PNG, WEBP, HEIC, PDF, Excel, CSV, Word or TXT · up to {config?.max_upload_mb ?? 20} MB each
         </p>
