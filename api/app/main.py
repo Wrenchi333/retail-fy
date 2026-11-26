@@ -3,7 +3,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from app.api.deps import DbSession
-from app.api.routes import auth, gst_rates
+from app.api.routes import analytics, auth, gst_rates, invoices
 from app.config import get_settings
 from app.db import CrossShopWriteError
 
@@ -37,6 +37,8 @@ def create_app() -> FastAPI:
 
     app.include_router(auth.router)
     app.include_router(gst_rates.router)
+    app.include_router(invoices.router)
+    app.include_router(analytics.router)
     return app
 
 

@@ -12,6 +12,10 @@
   --accent-soft: #fde8ec;
   --positive: #0f7b45;
   --negative: #c4001f;
+  /* Chart series (validated: CVD-safe adjacent pairs in light and dark) */
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
   color-scheme: light;
 }
 
@@ -27,6 +31,9 @@
     --accent-soft: #3a0d17;
     --positive: #4ade80;
     --negative: #ff6b81;
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --series-3: #199e70;
     color-scheme: dark;
   }
 }
@@ -42,6 +49,9 @@
   --accent-soft: #3a0d17;
   --positive: #4ade80;
   --negative: #ff6b81;
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
   color-scheme: dark;
 }
 
@@ -56,6 +66,9 @@
   --color-accent-soft: var(--accent-soft);
   --color-positive: var(--positive);
   --color-negative: var(--negative);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-series-3: var(--series-3);
   --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
 }
 

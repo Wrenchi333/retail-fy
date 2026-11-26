@@ -10,7 +10,6 @@ Deterministic: the same date range always gives the same data.
 import argparse
 import math
 import random
-import re
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -24,6 +23,7 @@ from app.core.security import hash_password
 from app.db import new_session
 from app.models import Invoice, InvoiceItem, Product, Shop, User
 from app.services.gst_math import compute_invoice, compute_line, money, rupee_round_off
+from app.services.products import name_key
 
 DEMO_EMAIL = "demo@retailfy.test"
 DEMO_PASSWORD = "demo-kirana-2026"
@@ -33,10 +33,6 @@ SHOP_STATE = "27"  # Maharashtra
 def make_gstin(state: str, pan: str, entity: str = "1") -> str:
     first14 = f"{state}{pan}{entity}Z"
     return first14 + gstin_check_char(first14)
-
-
-def name_key(name: str) -> str:
-    return re.sub(r"[^a-z0-9]+", " ", name.lower()).strip()
 
 
 @dataclass(frozen=True)

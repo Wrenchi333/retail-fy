@@ -15,8 +15,9 @@ function parseError(status: number, body: unknown): ApiError {
   if (Array.isArray(detail)) {
     const fields: Record<string, string> = {};
     for (const d of detail) {
-      const key = String(d.loc?.[d.loc.length - 1] ?? "form");
-      fields[key] = d.msg.replace(/^Value error, /, "");
+      // ["body", "lines", 0, "qty"] → "lines.0.qty"; model-level errors → "form"
+      const path = (d.loc ?? []).filter((p) => p !== "body" && p !== "query").join(".");
+      fields[path || "form"] ??= d.msg.replace(/^Value error, /, "");
     }
     return new ApiError(status, Object.values(fields)[0] ?? "Please check the form", fields);
   }

@@ -8,9 +8,14 @@ Sales, profit and GST for small Indian retailers (kirana and general stores) —
 
 Architecture, folder structure and DB schema: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-> Status: **Phase 2** — Phase 1 (scaffold, schema, auth, demo data, app shell) plus the GST calculator and the
-> GST rate table. Next: invoices + P&L analytics + dashboard (3), invoice scanning with Gemini (4), the chatbot (5),
-> and PWA/mobile polish (6). Full setup, env-var and deployment docs land in Phase 6.
+> Status: **Phase 3** — scaffold, auth, demo data, GST calculator and rate table, manual invoice entry, invoice list,
+> P&L analytics (daily / weekly / monthly / Indian FY) with CSV/Excel export, product margins and the dashboard.
+> Next: invoice scanning with Gemini (4), the chatbot (5), and PWA/mobile polish + Playwright tests (6).
+> Full setup, env-var and deployment docs land in Phase 6.
+
+**How profit is counted:** sales − purchases − expenses for the period, all before GST (cash basis, no stock
+adjustment). GST paid to unregistered parties can't be claimed, so it counts as a cost; GST on bills from
+GSTIN-registered suppliers is input tax credit. Net GST payable = GST on sales − ITC.
 
 ## Run with Docker (recommended)
 

@@ -1,7 +1,13 @@
-import { ComingSoon } from "@/components/ComingSoon";
+import { Suspense } from "react";
+
+import { InvoiceList } from "./InvoiceList";
 
 export const metadata = { title: "Invoices" };
 
-export default function Page() {
-  return <ComingSoon title="Invoices" phase={3} what="All your sales, purchases and expenses, with manual entry, search and filters." />;
+export default function InvoicesPage() {
+  return (
+    <Suspense>
+      <InvoiceList />
+    </Suspense>
+  );
 }
