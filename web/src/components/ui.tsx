@@ -106,7 +106,7 @@ export function SelectField({
 export function Alert({ children, tone = "error" }: { children: React.ReactNode; tone?: "error" | "info" | "success" }) {
   return (
     <div
-      role={tone === "error" ? "alert" : "status"}
+      role={tone === "error" ? "alert" : tone === "success" ? "status" : undefined}
       className={clsx(
         "rounded-lg border px-3 py-2.5 text-sm",
         tone === "error" && "border-negative/40 bg-accent-soft text-negative",

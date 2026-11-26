@@ -14,6 +14,8 @@ from typing import Literal
 PAISA = Decimal("0.01")
 ZERO = Decimal("0.00")
 MISMATCH_TOLERANCE = Decimal("0.01")  # 1 %
+# GST 2.0 slabs (from 22 Sep 2025): nil, 0.25% (rough diamonds), 3% (gold/silver), 5%, 18%, 40%.
+GST_SLABS = tuple(Decimal(x) for x in ("0", "0.25", "3", "5", "18", "40"))
 
 SupplyType = Literal["intra", "inter"]
 

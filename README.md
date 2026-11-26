@@ -8,9 +8,9 @@ Sales, profit and GST for small Indian retailers (kirana and general stores) —
 
 Architecture, folder structure and DB schema: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-> Status: **Phase 1** — scaffold, schema + migrations, auth, demo data, app shell. Later phases add the GST
-> calculator and rate table, invoices + P&L analytics + dashboard, invoice scanning with Gemini, the chatbot, and
-> PWA/mobile polish. (Full setup, env-var and deployment docs land in Phase 6.)
+> Status: **Phase 2** — Phase 1 (scaffold, schema, auth, demo data, app shell) plus the GST calculator and the
+> GST rate table. Next: invoices + P&L analytics + dashboard (3), invoice scanning with Gemini (4), the chatbot (5),
+> and PWA/mobile polish (6). Full setup, env-var and deployment docs land in Phase 6.
 
 ## Run with Docker (recommended)
 
@@ -30,7 +30,7 @@ docker compose exec api python -m app.seed.demo
 Open http://localhost:3001 and sign in with **demo@retailfy.test** / **demo-kirana-2026**
 (a local demo account created by the seed script). API docs: http://localhost:8001/docs.
 
-Run the backend tests: `docker compose exec api pytest`
+Tests: `docker compose exec api pytest` (backend) and `cd web; npm.cmd test` (calculator maths, money formatting).
 
 ## Run without Docker (Windows)
 
@@ -63,3 +63,17 @@ Tests: `$env:TEST_DATABASE_URL = "postgresql+pg8000://retailfy:retailfy@localhos
 today: ~30 walk-in bills a day (busier on weekends, Ganesh Chaturthi, Navratri and Diwali), twice-weekly restocking
 from three distributors (one in Gujarat → IGST), and monthly rent, salary, internet, packaging and electricity.
 `--reset` deletes and recreates it.
+
+## GST rate table
+
+The rate table lives in `api/app/seed/data/gst_rates.csv` (≈100 common retail items under GST 2.0, with the earlier
+rate, a note and Hindi/brand search words). Docker loads it on every API start. To change rates without a deploy,
+edit the CSV (row order = display order) and run:
+
+```powershell
+docker compose exec api python -m app.seed.gst_rates --as-of 2026-04-01
+```
+
+`--prune` also deletes rows that are no longer in the file. Sources: 56th GST Council release (PIB, 3 Sep 2025;
+goods from 22 Sep 2025) and the tobacco/pan masala notifications effective 1 Feb 2026. The app tells users to
+confirm by HSN on the CBIC site.

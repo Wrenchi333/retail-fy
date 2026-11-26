@@ -1,0 +1,106 @@
+item,category,hsn,rate,previous_rate,note,keywords
+"Rice, loose (not pre-packaged)",Staples,1006,0,,Unbranded and not pre-packaged/labelled,chawal basmati sona masoori
+"Rice, pre-packaged and labelled",Staples,1006,5,,Pre-packaged and labelled (since July 2022),chawal basmati india gate
+"Wheat atta, loose (not pre-packaged)",Staples,1101,0,,,flour gehun aata
+"Wheat atta, pre-packaged and labelled",Staples,1101,5,,,flour gehun aata aashirvaad
+"Pulses / dal, loose (not pre-packaged)",Staples,0713,0,,,dal toor arhar moong chana urad masoor
+"Pulses / dal, pre-packaged and labelled",Staples,0713,5,,,dal toor arhar moong chana urad masoor
+"Besan (gram flour), pre-packaged",Staples,1106,5,,,gram flour chana atta
+Sugar,Staples,1701,5,,,chini shakkar
+Salt,Staples,2501,0,,,namak tata salt
+"Edible oils (sunflower, groundnut, mustard, soybean)",Staples,1507-1515,5,,,tel oil refined fortune dhara
+"Spices, whole and ground",Staples,0904-0910,5,,,masala haldi mirchi jeera dhania garam masala
+Tea leaves,Staples,0902,5,,,chai patti tata tea
+Coffee beans / roasted coffee,Staples,0901,5,,Instant coffee is listed separately,coffee
+Natural honey,Staples,0409,5,,,shahad
+Fresh milk,Dairy,0401,0,,,doodh
+UHT milk (long-life cartons),Dairy,0401,0,5,Nil from 22 Sep 2025,doodh tetra pak taaza
+"Curd, lassi, buttermilk (not pre-packaged)",Dairy,0403,0,,Pre-packaged and labelled curd/lassi may be taxable — confirm,dahi chaas
+"Paneer / chena, pre-packaged and labelled",Dairy,0406,0,5,Nil from 22 Sep 2025,paneer cottage cheese
+Butter,Dairy,0405,5,12,,makhan amul butter
+Ghee,Dairy,0405,5,12,Includes butter oil and dairy spreads,ghee desi ghee
+Condensed milk,Dairy,0402,5,12,,milkmaid
+Ice cream,Dairy,2105,5,18,,ice cream kulfi frozen dessert
+Bread,Bakery,1905,0,,,pav bread
+"Khakhra, chapati, roti (packaged)",Bakery,1905 / 2106,0,5,All Indian breads at Nil from 22 Sep 2025,paratha parotta roti chapati khakhra
+"Biscuits, cakes, pastries",Bakery,1905,5,18,,biscuit cookies parle britannia cake rusk
+Pasta and instant noodles,Packaged food,1902,5,12,,maggi noodles pasta macaroni vermicelli
+Cornflakes and breakfast cereals,Packaged food,1904,5,18,,cornflakes muesli oats cereal
+"Namkeen, bhujia, mixture (pre-packaged)",Packaged food,2106 90,5,12,,namkeen bhujia haldiram farsan chivda
+"Extruded snacks (puffs, rings)",Packaged food,1905 90 30,5,12,Savoury or salted extruded/expanded snacks,kurkure puffs snacks
+"Sauces, ketchup, mayonnaise",Packaged food,2103,5,12,Includes mixed condiments and seasonings,ketchup sauce kissan mayonnaise
+"Jams, jellies, marmalade",Packaged food,2007,5,12,,jam jelly kissan
+Soups and soup mixes,Packaged food,2104,5,18,,soup knorr
+Malt-based food drinks and mixes,Packaged food,1901,5,18,,horlicks malt health drink
+"Chocolates and cocoa products",Snacks & sweets,1806,5,18,,chocolate cadbury dairy milk bournvita
+"Toffees, candy, sugar confectionery",Snacks & sweets,1704,5,18,Sugar boiled confectionery was 12%,toffee candy sweets eclairs
+"Instant coffee",Beverages,2101 11,5,18,,nescafe bru instant coffee
+"Instant tea and tea premixes",Beverages,2101 20,5,18,,instant tea premix
+"Roasted / salted nuts, fruit squash",Snacks & sweets,2008,5,12,,roasted peanuts cashew salted squash
+"Dry fruits: almonds, pistachios, walnuts",Fruits & vegetables,0802,5,12,,badam pista akhrot dry fruits
+"Dates, figs (dried)",Fruits & vegetables,0804,5,12,,khajur anjeer
+Cashew kernels,Fruits & vegetables,0801,5,,,kaju cashew
+Fresh vegetables,Fruits & vegetables,07,0,,,sabzi onion potato tomato
+Fresh fruits,Fruits & vegetables,08,0,,,phal banana apple mango
+Eggs,Fruits & vegetables,0407,0,,,anda egg tray
+Packaged drinking water (20 litre jar),Beverages,2201,5,12,,water jar bisleri can
+"Mineral / drinking water bottles (unflavoured)",Beverages,2201,5,18,,bisleri kinley water bottle
+"Soft drinks / aerated drinks (sweetened or flavoured)",Beverages,2202 10,40,28,Earlier 28% plus 12% compensation cess,coca cola pepsi thums up sprite cold drink
+"Energy and caffeinated drinks",Beverages,2202 99 90,40,28,Earlier 28% plus 12% compensation cess,red bull energy drink sting
+"Carbonated fruit drinks",Beverages,2202,40,28,,fizzy fruit drink appy fizz
+"Other non-alcoholic beverages",Beverages,2202 99,40,18,Not covered by a specific entry above — confirm by HSN,beverage drink
+"Fruit and vegetable juices (no added spirit)",Beverages,2009,5,12,,juice real tropicana
+"Fruit pulp / juice based drinks",Beverages,2202 99 20,5,12,Non-carbonated,maaza frooti mango drink
+Soya milk drinks,Beverages,2202 99 10,5,12,,soya milk
+Plant-based milk drinks,Beverages,2202 99,5,18,,almond milk oat milk
+Toilet soap (bars),Personal care,3401,5,18,,soap lifebuoy lux dettol sabun
+Shampoo,Personal care,3305,5,18,,shampoo clinic plus head shoulders
+Hair oil,Personal care,3305,5,18,,hair oil parachute coconut oil
+Toothpaste,Personal care,3306,5,18,Includes dental floss,toothpaste colgate pepsodent
+Tooth powder,Personal care,3306 10 10,5,12,,tooth powder dant manjan
+Toothbrush,Personal care,9603 21 00,5,18,,toothbrush brush
+"Shaving cream, aftershave",Personal care,3307,5,18,,shaving cream gillette aftershave
+"Talcum powder, face powder",Personal care,3304,5,18,,talc powder ponds
+"Make-up and other cosmetics",Personal care,3304,18,,Lipstick and other beauty products; talcum and face powder are 5%,lipstick cosmetics makeup cream
+Sanitary napkins,Personal care,9619,0,,,pads whisper stayfree
+"Baby diapers and napkins",Personal care,9619,5,12,,diaper pampers huggies
+"Agarbatti, dhoop",Household,3307 41,5,,Other burning odoriferous products went from 12% to 18%,agarbatti incense dhoop
+Safety matches,Household,3605,5,12,,matchbox machis
+Candles,Household,3406,5,12,,candle mombatti
+"Detergent powder and bars",Household,3402,18,,,surf excel tide rin detergent washing powder
+"Dishwash bars and liquid",Household,3402,18,,,vim pril dishwash
+"Toilet and floor cleaners",Household,3402,18,,,harpic lizol phenyl cleaner
+"Mosquito repellents (coils, liquid)",Household,3808,18,,,good knight all out mortein coil
+"Steel and aluminium utensils",Household,7323 / 7615,5,12,,bartan utensils steel kadai
+Umbrellas,Household,6601,5,12,,chhata umbrella
+Feeding bottles,Household,3926,5,12,,baby bottle
+"Plastic buckets, mugs, household plastics",Household,3924,18,,Confirm by HSN,bucket mug plastic
+LPG cylinder (domestic),Household,2711,5,,,gas cylinder lpg
+"Exercise books, notebooks",Stationery,4820,0,12,Nil from 22 Sep 2025,notebook copy classmate register
+"Pencils, crayons",Stationery,9609,0,12,,pencil crayon natraj apsara
+Erasers,Stationery,4016,0,5,,eraser rubber
+Pencil sharpeners,Stationery,8214,0,12,,sharpener
+"Pens (ball, gel)",Stationery,9608,18,,,pen ball pen reynolds
+Medicines (for personal use),Health,3003 / 3004,5,12,33 life-saving medicines are Nil,medicine dawai tablet
+Medical thermometers,Health,9025,5,18,,thermometer
+Corrective spectacles,Health,9004,5,12,,chashma spectacles glasses
+Cigarettes,Tobacco & pan masala,2402,40,28,"40% from 1 Feb 2026 (earlier 28% + compensation cess); central excise duty also applies",cigarette gold flake classic
+Bidis,Tobacco & pan masala,2403,18,28,From 1 Feb 2026,bidi beedi
+"Chewing tobacco, zarda, gutkha",Tobacco & pan masala,2403,40,28,From 1 Feb 2026; GST on retail sale price,zarda gutkha khaini tobacco
+Pan masala,Tobacco & pan masala,2106 90 20,40,28,From 1 Feb 2026; a separate health cess also applies,pan masala
+"Gold jewellery, coins and bars",Jewellery,7108 / 7113,3,,Making charges billed separately may be taxed at a different rate,sona gold jewellery
+"Silver jewellery and articles",Jewellery,7106 / 7113,3,,,chandi silver
+Cut and polished diamonds,Jewellery,7102,0.25,,,diamond heera
+"Clothing up to ₹2,500 per piece",Apparel & footwear,61 / 62,5,12,Earlier 5% up to ₹1000 and 12% above,kapda clothes shirt saree kurta
+"Clothing above ₹2,500 per piece",Apparel & footwear,61 / 62,18,12,,kapda clothes shirt saree kurta
+"Footwear up to ₹2,500 per pair",Apparel & footwear,64,5,12,Earlier 5% up to ₹1000 and 12% above,chappal shoes joota sandals
+"Footwear above ₹2,500 per pair",Apparel & footwear,64,18,,,chappal shoes joota sandals
+Television sets,Electronics & appliances,8528,18,28,All TVs now 18% (sets up to 32 inch were already 18%),tv led tv television
+Air conditioners,Electronics & appliances,8415,18,28,,ac air conditioner
+Mobile phones,Electronics & appliances,8517,18,,,mobile phone smartphone
+Bicycles,Electronics & appliances,8712,5,12,,cycle bicycle
+"Toys (non-electronic: tricycles, scooters)",Electronics & appliances,9503,5,12,Electronic toys are taxed differently — confirm by HSN,toys khilona tricycle
+Cement,Building materials,2523,18,28,,cement ultratech acc
+"Salon, gym, yoga services",Services,9997,5,18,Without input tax credit,salon parlour gym barber
+"Hotel rooms up to ₹7,500 per night",Services,9963,5,12,Without input tax credit,hotel room lodge
+"Individual life and health insurance",Services,9971,0,18,Nil from 22 Sep 2025,insurance policy mediclaim

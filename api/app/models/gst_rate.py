@@ -1,7 +1,7 @@
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import Date, String, Text, UniqueConstraint
+from sqlalchemy import Date, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, Percent, UpdatedAt, UUIDPk
@@ -22,3 +22,5 @@ class GstRate(UUIDPk, UpdatedAt, Base):
     # Extra search words, e.g. "atta, flour" — used by the calculator autocomplete.
     keywords: Mapped[str | None] = mapped_column(Text)
     as_of: Mapped[date] = mapped_column(Date)
+    # Display order = row order in the seed CSV (staples first, services last).
+    sort_order: Mapped[int] = mapped_column(default=0, server_default=text("0"))

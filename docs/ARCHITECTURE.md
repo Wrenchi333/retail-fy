@@ -54,7 +54,7 @@ Every table except `gst_rates` (shared reference data) has `shop_id → shops.id
 | **jobs** | id, shop_id, upload_id, type, status (queued·running·done·failed), attempts, result (JSONB extraction), error, created_at, started_at, finished_at |
 | **chat_sessions** | id, shop_id, user_id, title, created_at, updated_at |
 | **chat_messages** | id, shop_id, session_id (cascade), role (user·assistant·tool), content, tool_name, tool_payload (JSONB), created_at |
-| **gst_rates** | id, item, category, hsn, rate, previous_rate, note, keywords, as_of, updated_at — unique (item, hsn) |
+| **gst_rates** | id, item, category, hsn, rate, previous_rate, note, keywords, as_of, sort_order, updated_at — unique (item, hsn) |
 
 Expenses are `invoices` rows with `kind = 'expense'` and an `expense_category`, so P&L, GST input credit and
 search work the same for all three kinds.

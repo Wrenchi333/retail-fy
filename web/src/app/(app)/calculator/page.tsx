@@ -1,7 +1,18 @@
-import { ComingSoon } from "@/components/ComingSoon";
+import { Suspense } from "react";
+
+import { PageHeader } from "@/components/ui";
+
+import { Calculator } from "./Calculator";
 
 export const metadata = { title: "GST calculator" };
 
-export default function Page() {
-  return <ComingSoon title="GST calculator" phase={2} what="Price, quantity and rate in; CGST/SGST or IGST breakdown and per-unit price out." />;
+export default function CalculatorPage() {
+  return (
+    <>
+      <PageHeader title="GST calculator" subtitle="Calculated on your device as you type. Nothing is saved." />
+      <Suspense>
+        <Calculator />
+      </Suspense>
+    </>
+  );
 }
