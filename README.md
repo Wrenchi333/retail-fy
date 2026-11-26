@@ -8,9 +8,9 @@ Sales, profit and GST for small Indian retailers (kirana and general stores) —
 
 Architecture, folder structure and DB schema: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-> Status: **Phase 4** — scaffold, auth, demo data, GST calculator and rate table, invoices, P&L analytics and
-> dashboard, and invoice scanning (upload → AI extraction → review → save). Next: the chatbot (5), then PWA/mobile
-> polish and Playwright tests (6). Full setup, env-var and deployment docs land in Phase 6.
+> Status: **Phase 5** — everything through the assistant: auth and demo data, GST calculator and rate table, invoices,
+> P&L analytics and dashboard, invoice scanning with Gemini, and the chat assistant. Next: PWA/mobile polish, dark-mode
+> toggle, Playwright tests and full deployment docs (6).
 
 **How profit is counted:** sales − purchases − expenses for the period, all before GST (cash basis, no stock
 adjustment). GST paid to unregistered parties can't be claimed, so it counts as a cost; GST on bills from
@@ -108,3 +108,19 @@ How a file is processed (`app/extraction`):
 Without a key, files are still stored and you type the details. With Tesseract installed (it is in the Docker image),
 text read from photos/scans is shown beside the form; `OCR_FIRST=true` sends that text to Gemini instead of the image
 (cheaper, less accurate).
+
+## Assistant (chat)
+
+`/assistant` answers questions about GST & taxation, profit & pricing, stock & accounts, and banking/loans/UPI — in
+English, Hindi or Hinglish, matching the user. It streams the answer (server-sent events) and saves each chat per user.
+
+For the shop's own numbers it calls tools that run on a DB session locked to the signed-in shop (`app/chat/tools.py`):
+`get_pl`, `top_products`, `product_margins`, `find_invoices`, `gst_rate_lookup`, `gst_due_summary`. The SDK's automatic
+function calling is off — `GeminiProvider.chat_stream` runs the call → tool → response loop itself, so no tool can run
+outside that scope. The system prompt carries today's date, the GST 2.0 slabs (0/5/18/40 %, 3 % gold and silver, from
+22 Sep 2025; tobacco 40 % from 1 Feb 2026) and the rules: never invent notification numbers or loan rates, and suggest
+confirming filings with a CA or the GST portal. Limits: 20 messages per shop per 10 minutes, 200 per day.
+
+**Gemini free tier:** about 20 requests per model per day. One chat answer that uses a tool takes 2 requests and a
+scanned bill takes 1, so the free tier runs out quickly in real use — fallback models help, but a billed key is needed
+for a shop using it every day.

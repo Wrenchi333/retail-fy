@@ -11,7 +11,7 @@ from pydantic import ValidationError
 
 from app.extraction.preprocess import PreparedDoc
 from app.extraction.schema import ExtractedInvoice
-from app.llm.base import LLMConfigError, LLMError, ShopContext
+from app.llm.base import ChatEvent, ChatTurn, LLMConfigError, LLMError, ShopContext, ToolExecutor, ToolSpec
 
 log = logging.getLogger(__name__)
 
@@ -182,7 +182,124 @@ class GeminiProvider:
                     continue
                 raise LLMError("Couldn't reach the AI service. Check the internet connection.") from e
 
-    # ---- chat (Phase 5) ---------------------------------------------------------------------------------------
+    # ---- chat with function calling -----------------------------------------------------------------------
 
-    def chat_stream(self, messages: list[dict[str, Any]], system: str, tools: list[Any]) -> Iterator[Any]:
-        raise NotImplementedError("Chat arrives in Phase 5")
+    def chat_stream(
+        self, history: list[ChatTurn], system: str, tools: list[ToolSpec], execute: ToolExecutor, max_rounds: int = 4
+    ) -> Iterator[ChatEvent]:
+        """Manual function-calling loop: stream -> run requested tools (scoped by `execute`) -> send results back.
+
+        The SDK's automatic function calling is off, so no tool ever runs outside our executor.
+        Model parts are sent back verbatim, which keeps Gemini's thought signatures intact.
+        """
+        contents = [
+            types.Content(role="user" if t.role == "user" else "model", parts=[types.Part.from_text(text=t.text)])
+            for t in history
+            if t.text
+        ]
+        decls = [
+            types.FunctionDeclaration(name=t.name, description=t.description, parameters_json_schema=t.parameters)
+            for t in tools
+        ]
+        for round_no in range(max_rounds + 1):
+            use_tools = bool(decls) and round_no < max_rounds  # the last round must answer in text
+            parts: list[Any] = []
+            calls: list[Any] = []
+            for chunk in self._stream(contents, system, decls if use_tools else None):
+                for part in _parts_of(chunk):
+                    parts.append(part)
+                    if part.function_call:
+                        calls.append(part.function_call)
+                    elif part.text and not part.thought:
+                        yield ChatEvent("text", text=part.text)
+            if not calls:
+                return
+            contents.append(types.Content(role="model", parts=parts))
+            replies = []
+            for fc in calls:
+                args = dict(fc.args or {})
+                yield ChatEvent("tool_call", name=fc.name, args=args)
+                try:
+                    result = execute(fc.name, args)
+                except Exception:  # a tool bug must not leak details or kill the answer
+                    log.exception("Tool %s failed", fc.name)
+                    result = {"error": "This lookup failed. Answer without it and say the data couldn't be fetched."}
+                yield ChatEvent("tool_result", name=fc.name, args=args, result=result)
+                replies.append(
+                    types.Part(function_response=types.FunctionResponse(name=fc.name, id=fc.id, response={"result": result}))
+                )
+            contents.append(types.Content(role="user", parts=replies))
+
+    def _stream(self, contents: list[Any], system: str, decls: list[Any] | None) -> Iterator[Any]:
+        """Stream from the first model that accepts the request; fall back only before any output was sent."""
+        last: LLMError | None = None
+        for i, model in enumerate(self.models):
+            has_fallback = i < len(self.models) - 1
+            attempts = 0
+            while True:
+                config = types.GenerateContentConfig(
+                    system_instruction=system,
+                    tools=[types.Tool(function_declarations=decls)] if decls else None,
+                    automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+                    temperature=0.4,
+                    thinking_config=self._thinking(model),
+                )
+                started = False
+                try:
+                    for chunk in self.client.models.generate_content_stream(model=model, contents=contents, config=config):
+                        started = True
+                        self.last_model = model
+                        yield chunk
+                    return
+                except Exception as e:
+                    if started:
+                        raise LLMError("The answer was cut off - please ask again.") from e
+                    if (
+                        isinstance(e, errors.ClientError)
+                        and e.code == 400
+                        and "thinking" in str(e).lower()
+                        and model not in self._no_thinking
+                    ):
+                        self._no_thinking.add(model)
+                        continue
+                    err = self._classify(e, model)
+                    if err.retryable and not getattr(err, "quota", False) and not has_fallback and attempts < 1:
+                        attempts += 1
+                        time.sleep(2)
+                        continue
+                    if (err.retryable or getattr(err, "model_missing", False)) and has_fallback:
+                        log.warning("Gemini chat model %s unavailable (%s); trying the next one", model, err)
+                        last = err
+                        break
+                    raise err from e
+        raise last or LLMError("The AI service is unavailable.")
+
+    @staticmethod
+    def _classify(e: Exception, model: str) -> LLMError:
+        if isinstance(e, errors.ClientError):
+            message = str(getattr(e, "message", "") or e).lower()
+            if e.code in (401, 403):
+                return LLMConfigError("The Gemini API key was rejected - check GEMINI_API_KEY.")
+            if e.code == 404:
+                err = LLMConfigError(f"Gemini model '{model}' was not found - check GEMINI_MODEL.")
+                err.model_missing = True
+                return err
+            if e.code == 429:
+                if "quota" in message or "billing" in message:
+                    err = LLMError("The Gemini API key has used up its quota for now. Try again later, or upgrade the key's plan.")
+                    err.quota = True  # a fallback model may still work, but retrying this one won't
+                    return err
+                return LLMError("The AI service is busy (rate limit). Try again in a minute.")
+            return LLMError(f"The AI couldn't answer that ({e.code}).", retryable=False)
+        if isinstance(e, errors.ServerError):
+            return LLMError("The AI service is overloaded right now. Try again shortly.")
+        if isinstance(e, errors.APIError):
+            return LLMError("The AI service returned an error.", retryable=False)
+        return LLMError("Couldn't reach the AI service. Check the internet connection.")
+
+
+def _parts_of(chunk: Any) -> list[Any]:
+    cands = getattr(chunk, "candidates", None) or []
+    if not cands or not cands[0].content or not cands[0].content.parts:
+        return []
+    return list(cands[0].content.parts)

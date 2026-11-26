@@ -59,6 +59,10 @@ def _clean_tables():
     from app.api.routes.uploads import upload_limiter
 
     upload_limiter.reset()
+    from app.api.routes.chat import burst_limiter, daily_limiter
+
+    burst_limiter.reset()
+    daily_limiter.reset()
 
 
 @pytest.fixture

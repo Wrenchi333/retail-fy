@@ -1,6 +1,6 @@
-from collections.abc import Iterator
-from dataclasses import dataclass
-from typing import Any, Protocol
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
+from typing import Any, Literal, Protocol
 
 from app.extraction.preprocess import PreparedDoc
 from app.extraction.schema import ExtractedInvoice
@@ -29,11 +29,41 @@ class ShopContext:
     state_name: str
 
 
+@dataclass(frozen=True)
+class ToolSpec:
+    """A function the model may call. `parameters` is a JSON-schema object."""
+
+    name: str
+    description: str
+    parameters: dict[str, Any]
+
+
+@dataclass
+class ChatTurn:
+    role: Literal["user", "assistant"]
+    text: str
+
+
+@dataclass
+class ChatEvent:
+    type: Literal["text", "tool_call", "tool_result"]
+    text: str = ""
+    name: str | None = None
+    args: dict[str, Any] = field(default_factory=dict)
+    result: Any = None
+
+
+# Runs one tool call for the signed-in shop and returns a JSON-able result.
+ToolExecutor = Callable[[str, dict[str, Any]], Any]
+
+
 class LLMProvider(Protocol):
     name: str
 
     def extract_invoice(self, doc: PreparedDoc, shop: ShopContext) -> ExtractedInvoice: ...
 
-    def chat_stream(self, messages: list[dict[str, Any]], system: str, tools: list[Any]) -> Iterator[Any]:
-        """Phase 5: streaming chat with function calling."""
+    def chat_stream(
+        self, history: list[ChatTurn], system: str, tools: list[ToolSpec], execute: ToolExecutor, max_rounds: int = 4
+    ) -> Iterator[ChatEvent]:
+        """Stream an answer. Tool calls run through `execute` (never inside the SDK) and are fed back."""
         ...

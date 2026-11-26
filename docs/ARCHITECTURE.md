@@ -22,9 +22,11 @@ retail-fy/
 │   │   ├── schemas/            Pydantic v2 request/response models
 │   │   ├── api/                deps.py (current user/shop) + routes/*.py
 │   │   ├── core/               security (argon2, JWT cookies), india (states, GSTIN), money
-│   │   ├── services/           gst_math, analytics (P3), extraction pipeline (P4), chat tools (P5)
-│   │   ├── llm/                LLMProvider interface + GeminiProvider (P4/P5)
-│   │   ├── storage/            Storage interface: LocalStorage, S3Storage (P4)
+│   │   ├── services/           gst_math, gst_rates, invoices, products, analytics
+│   │   ├── extraction/         file detection, preprocessing, Gemini schema, normalisation, OCR, job pipeline
+│   │   ├── chat/               assistant tools (shop-scoped), system prompt, streaming service
+│   │   ├── llm/                LLMProvider interface + GeminiProvider (extraction + chat with tool loop)
+│   │   ├── storage/            Storage interface: LocalStorage, S3Storage
 │   │   └── seed/               demo kirana data, GST rate table (P2)
 │   └── tests/                  pytest (needs Postgres; runs inside Docker)
 └── web/                        Next.js 15 App Router + TypeScript + Tailwind 4
