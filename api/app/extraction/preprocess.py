@@ -62,6 +62,10 @@ def _open_image(data: bytes, max_side: int) -> Image.Image:
         raise UnreadableFile("Image is too large") from e
     except Exception as e:
         raise UnreadableFile("Couldn't open this image") from e
+    # Shrink first, in place: rotating and converting each make a copy, so they must work on the small image.
+    # (HEIC and PNG can't be decoded at reduced scale like JPEG, so this keeps only one full-size buffer.)
+    if max(img.size) > max_side:
+        img.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)  # keeps the EXIF rotation tag
     img = ImageOps.exif_transpose(img)  # apply camera rotation, then the EXIF is no longer needed
     if img.mode not in ("RGB", "L"):
         background = Image.new("RGB", img.size, "white")
@@ -71,8 +75,6 @@ def _open_image(data: bytes, max_side: int) -> Image.Image:
             img = background
         else:
             img = img.convert("RGB")
-    if max(img.size) > max_side:
-        img.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
     return img
 
 

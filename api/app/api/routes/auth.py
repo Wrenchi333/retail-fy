@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, HTTPException, Request, Response, status
+from fastapi import APIRouter, HTTPException, Response, status
 from sqlalchemy import select
 
 from app.api.deps import CurrentCtx, DbSession, OwnerCtx
@@ -19,16 +19,13 @@ from app.schemas.auth import LoginIn, MeOut, Message, ShopOut, ShopUpdate, Signu
 
 router = APIRouter(prefix="/api", tags=["auth"])
 
-# Lockout is per email: 10 failed logins per 15 minutes. The per-IP counter is only a loose flood guard,
-# because many users can share one IP (a shop's Wi-Fi, or every request arriving via the web proxy).
+# No limits are keyed on the caller's IP: every request reaches the API through the web proxy (one shared IP),
+# and X-Forwarded-For can be faked by anyone calling the API directly. So:
+# - login lockout is per email: 10 failed attempts per 15 minutes (slow argon2 hashing throttles the rest);
 login_limiter = RateLimiter(limit=10, window_seconds=15 * 60)
-login_ip_limiter = RateLimiter(limit=200, window_seconds=15 * 60)
-# New accounts per IP per hour.
-signup_limiter = RateLimiter(limit=10, window_seconds=60 * 60)
-
-
-def client_ip(request: Request) -> str:
-    return request.client.host if request.client else "-"
+# - sign-ups have one overall cap for the whole server, which no header can get around.
+SIGNUP_KEY = "all"
+signup_limiter = RateLimiter(limit=100, window_seconds=60 * 60)
 
 
 def _me(user: User, shop: Shop) -> MeOut:
@@ -42,11 +39,10 @@ def _sign_in(response: Response, user: User) -> None:
 
 
 @router.post("/auth/signup", response_model=MeOut, status_code=status.HTTP_201_CREATED)
-def signup(body: SignupIn, request: Request, response: Response, db: DbSession) -> MeOut:
-    ip = client_ip(request)
-    if signup_limiter.is_limited(ip):
-        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many new accounts from this network. Try again later.")
-    signup_limiter.hit(ip)
+def signup(body: SignupIn, response: Response, db: DbSession) -> MeOut:
+    if signup_limiter.is_limited(SIGNUP_KEY):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many new accounts right now. Please try again later.")
+    signup_limiter.hit(SIGNUP_KEY)
     email = body.email.lower()
     if db.scalar(select(User.id).where(User.email == email)):
         raise HTTPException(status.HTTP_409_CONFLICT, "An account with this email already exists")
@@ -69,17 +65,15 @@ def signup(body: SignupIn, request: Request, response: Response, db: DbSession) 
 
 
 @router.post("/auth/login", response_model=MeOut)
-def login(body: LoginIn, request: Request, response: Response, db: DbSession) -> MeOut:
+def login(body: LoginIn, response: Response, db: DbSession) -> MeOut:
     email = body.email.lower()
-    ip = client_ip(request)
-    if login_limiter.is_limited(email) or login_ip_limiter.is_limited(ip):
+    if login_limiter.is_limited(email):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many attempts. Try again in 15 minutes.")
 
     user = db.scalar(select(User).where(User.email == email))
     ok = verify_password(user.password_hash if user else DUMMY_HASH, body.password)
     if not (user and ok and user.is_active):
         login_limiter.hit(email)
-        login_ip_limiter.hit(ip)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong email or password")
 
     user.last_login_at = datetime.now(UTC)

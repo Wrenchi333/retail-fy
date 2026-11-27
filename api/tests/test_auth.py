@@ -38,19 +38,24 @@ def test_login_and_wrong_password(client):
 
 
 def test_failed_logins_for_others_do_not_lock_out_a_user(client):
-    # Everyone arrives from the same IP (the web proxy); strangers' typos must not block this user.
+    # Everyone arrives from the same IP (the web proxy); strangers' typos must never block this user.
     signup(client)
-    for i in range(30):
+    for i in range(300):
         client.post("/api/auth/login", json={"email": f"someone{i}@example.com", "password": "wrong-pass"})
     res = client.post("/api/auth/login", json={"email": "owner@example.com", "password": SIGNUP["password"]})
     assert res.status_code == 200
 
 
-def test_signup_is_rate_limited_per_ip(client):
-    for i in range(10):
-        assert client.post("/api/auth/signup", json={**SIGNUP, "email": f"u{i}@example.com"}).status_code == 201
+def test_signups_have_an_overall_cap_that_headers_cannot_dodge(client, monkeypatch):
+    from app.api.routes import auth
+
+    monkeypatch.setattr(auth.signup_limiter, "limit", 3)
+    for i in range(3):
+        headers = {"X-Forwarded-For": f"10.0.0.{i}"}  # a faked client IP changes nothing
+        assert client.post("/api/auth/signup", json={**SIGNUP, "email": f"u{i}@example.com"}, headers=headers).status_code == 201
         client.cookies.clear()
-    assert client.post("/api/auth/signup", json={**SIGNUP, "email": "u10@example.com"}).status_code == 429
+    res = client.post("/api/auth/signup", json={**SIGNUP, "email": "u3@example.com"}, headers={"X-Forwarded-For": "10.9.9.9"})
+    assert res.status_code == 429
 
 
 def test_rate_limiter_forgets_old_keys(monkeypatch):

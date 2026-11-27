@@ -7,7 +7,7 @@ from decimal import Decimal
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.core.dates import today_ist
+from app.core.dates import fy_start, today_ist
 from app.models import Invoice, InvoiceItem, Shop, Upload
 from app.schemas.invoice import InvoiceCounts, InvoiceIn, InvoiceOut, InvoicePage, InvoiceSummary
 from app.services.gst_math import compute_invoice, compute_line, supply_type_for, total_mismatch
@@ -32,23 +32,30 @@ def _norm(value: str | None) -> str:
     return "".join((value or "").lower().split())
 
 
-def find_duplicate(db: Session, data: InvoiceIn, exclude_id: uuid.UUID | None = None) -> Invoice | None:
-    """Same type + same bill number + same party (by GSTIN, else by name, ignoring case and spaces)."""
+def find_duplicate(db: Session, data: InvoiceIn) -> Invoice | None:
+    """An earlier bill with the same type and number, from the same party, in the same financial year.
+
+    Bill numbers restart every April, so other years never count. The party matches on GSTIN, or on name
+    (ignoring case and spaces) when one of the two copies has no GSTIN; two different GSTINs never match.
+    """
     number = _norm(data.invoice_number)
     if not number:
         return None
+    start = fy_start(data.date)
+    same_name = func.lower(func.replace(func.coalesce(Invoice.party_name, ""), " ", "")) == _norm(data.party_name)
+    if data.party_gstin:
+        party = or_(Invoice.party_gstin == data.party_gstin, and_(Invoice.party_gstin.is_(None), same_name))
+    elif _norm(data.party_name):
+        party = same_name
+    else:
+        party = and_(Invoice.party_name.is_(None), Invoice.party_gstin.is_(None))
     stmt = select(Invoice).where(
         Invoice.kind == data.kind,
         func.lower(func.replace(func.coalesce(Invoice.invoice_number, ""), " ", "")) == number,
+        Invoice.date >= start,
+        Invoice.date < start.replace(year=start.year + 1),
+        party,
     )
-    if data.party_gstin:
-        stmt = stmt.where(Invoice.party_gstin == data.party_gstin)
-    elif _norm(data.party_name):
-        stmt = stmt.where(func.lower(func.replace(func.coalesce(Invoice.party_name, ""), " ", "")) == _norm(data.party_name))
-    else:
-        stmt = stmt.where(Invoice.party_name.is_(None), Invoice.party_gstin.is_(None))
-    if exclude_id:
-        stmt = stmt.where(Invoice.id != exclude_id)
     return db.scalar(stmt.order_by(Invoice.created_at).limit(1))
 
 

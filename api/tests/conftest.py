@@ -25,7 +25,7 @@ from alembic.config import Config  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
-from app.api.routes.auth import login_ip_limiter, login_limiter, signup_limiter  # noqa: E402
+from app.api.routes.auth import login_limiter, signup_limiter  # noqa: E402
 from app.db import get_engine, new_session  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Base  # noqa: E402
@@ -56,7 +56,6 @@ def _clean_tables():
     with get_engine().begin() as conn:
         conn.execute(text(f"TRUNCATE {tables} CASCADE"))
     login_limiter.reset()
-    login_ip_limiter.reset()
     signup_limiter.reset()
     from app.api.routes.uploads import upload_limiter
 

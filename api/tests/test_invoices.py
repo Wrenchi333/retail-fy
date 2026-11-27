@@ -180,6 +180,24 @@ def test_same_bill_twice_needs_confirmation(owner):
     assert owner.post("/api/invoices", json=sale(kind="purchase", invoice_number=None, party_name="Pune Wholesale Mart")).status_code == 201
 
 
+def test_duplicate_only_within_the_same_financial_year(owner):
+    bill = dict(kind="purchase", invoice_number="1", party_name="Pune Wholesale Mart")
+    owner.post("/api/invoices", json=sale(**bill, date="2025-06-10"))  # FY 2025-26
+    assert owner.post("/api/invoices", json=sale(**bill, date="2026-02-01")).status_code == 409  # same FY
+    assert owner.post("/api/invoices", json=sale(**bill, date="2026-05-01")).status_code == 201  # numbering restarted in April
+
+
+def test_duplicate_found_when_only_one_copy_has_the_gstin(owner):
+    # Typed in by hand without the GSTIN, then scanned (the AI reads the GSTIN).
+    owner.post("/api/invoices", json=sale(kind="purchase", invoice_number="G-7", party_name="Gujarat Agro"))
+    res = owner.post("/api/invoices", json=sale(kind="purchase", invoice_number="G-7", party_name="Gujarat Agro", party_gstin=gstin("24")))
+    assert res.status_code == 409
+    # Same name but a different GSTIN on both copies: a different business, not a duplicate.
+    owner.post("/api/invoices", json=sale(kind="purchase", invoice_number="R-1", party_name="Ram Traders", party_gstin=gstin("27")))
+    other = sale(kind="purchase", invoice_number="R-1", party_name="Ram Traders", party_gstin=gstin("27", "AAKFR1234Q"))
+    assert owner.post("/api/invoices", json=other).status_code == 201
+
+
 def test_duplicate_matched_by_gstin_when_present(owner):
     g = gstin("24")
     owner.post("/api/invoices", json=sale(kind="purchase", invoice_number="G-1", party_gstin=g, party_name="Gujarat Agro"))

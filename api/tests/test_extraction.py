@@ -79,24 +79,43 @@ def test_big_phone_photo_is_decoded_small_and_stored_at_3000px():
     from app.extraction import preprocess
 
     raw = files.jpeg_with_gps(size=(8000, 6000), orientation=6)  # 48 MP, rotated 90°
+    import unittest.mock as um
+
+    from PIL import JpegImagePlugin
+
     seen = []
-    real_draft = Image.Image.draft
+    real_draft = JpegImagePlugin.JpegImageFile.draft
 
     def spy(self, mode, size):
         out = real_draft(self, mode, size)
-        seen.append(self.size)  # size the decoder will actually produce
+        seen.append(self.size)  # size the JPEG decoder will actually produce
         return out
 
-    import unittest.mock as um
-
-    with um.patch.object(Image.Image, "draft", spy):
+    with um.patch.object(JpegImagePlugin.JpegImageFile, "draft", spy):
         clean, kind = sanitize_image(raw, ft.JPEG)
-    assert seen and max(seen[0]) <= 4000  # never decoded at 8000 px
+    assert seen and max(seen[0]) <= 4080  # decoded at half scale or less, never 8000 px
     img = Image.open(io.BytesIO(clean))
     assert kind == ft.JPEG and img.size == (2250, 3000)  # upright and capped
     assert len(img.getexif()) == 0
     doc = prepare(raw, ft.JPEG)
     assert max(Image.open(io.BytesIO(doc.images[0][0])).size) == preprocess.MAX_LLM_SIDE
+
+
+def test_non_jpeg_is_shrunk_before_rotating_and_converting(monkeypatch):
+    # HEIC/PNG decode at full size; the copies made by rotate/convert must be of the small image.
+    from app.extraction import preprocess
+
+    sizes = []
+    real = preprocess.ImageOps.exif_transpose
+
+    def spy(img, *a, **k):
+        sizes.append(img.size)
+        return real(img, *a, **k)
+
+    monkeypatch.setattr(preprocess.ImageOps, "exif_transpose", spy)
+    clean, kind = sanitize_image(files.png(size=(4000, 1000)), ft.PNG)  # RGBA → flattened to RGB
+    assert sizes == [(3000, 750)]
+    assert Image.open(io.BytesIO(clean)).size == (3000, 750) and kind == ft.PNG
 
 
 def test_oversized_non_jpeg_is_refused(monkeypatch):
