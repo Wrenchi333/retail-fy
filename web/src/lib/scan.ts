@@ -1,4 +1,4 @@
-import type { InvoiceDraft } from "@/components/invoice/InvoiceForm";
+import type { InvoiceDraft } from "@/components/invoice/draft";
 
 import { newLine } from "./invoice";
 import type { Kind, PaymentStatus, SupplyType } from "./types";

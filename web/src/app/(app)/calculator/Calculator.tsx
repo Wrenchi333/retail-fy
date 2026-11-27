@@ -1,5 +1,8 @@
 "use client";
 
+// GST calculator: price × qty at a GST rate, either "before GST" (tax added on top) or "GST inclusive"
+// (tax taken out of the price). Same state splits the tax into CGST + SGST; other state is IGST.
+// The maths is in lib/gst.ts and works in paise. A rate can be preset from the URL (?rate=5).
 import clsx from "clsx";
 import { Check, Copy, RotateCcw } from "lucide-react";
 import Link from "next/link";
@@ -31,6 +34,7 @@ export function Calculator() {
     const r = params.get("rate");
     return r && /^\d{1,3}(\.\d{1,2})?$/.test(r) ? r : "18";
   });
+  // A rate that isn't a standard GST slab opens the "custom rate" input instead of the slab buttons.
   const [custom, setCustom] = useState(() => !GST_SLABS.map(String).includes(rate));
   const [mode, setMode] = useState<Mode>("exclusive");
   const [supply, setSupply] = useState<Supply>("intra");

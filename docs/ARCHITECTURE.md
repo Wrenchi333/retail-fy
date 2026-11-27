@@ -1,5 +1,45 @@
 # Retail-FY — architecture
 
+## Start here
+
+Read in this order to understand the app in about an hour:
+
+1. **Money and GST maths:** `api/app/services/gst_math.py` (server) and `web/src/lib/invoice.ts` + `money.ts`
+   (browser). Both compute the same totals; everything else builds on them.
+2. **Data model:** the schema table below, then `api/app/models/`.
+3. **One request end to end:** `web/src/app/(app)/invoices/new/page.tsx` → `components/invoice/InvoiceForm.tsx`
+   → `POST /api/invoices` in `api/app/api/routes/invoices.py` → `api/app/services/invoices.py`.
+4. **Shop isolation:** `api/app/db.py` and `api/app/api/deps.py` (see "Shop isolation" below).
+5. **Bill scanning:** `api/app/extraction/pipeline.py` (job flow) → `llm/gemini.py` (prompt) →
+   `extraction/normalize.py` (checks that turn the AI's answer into a draft for review).
+6. **Assistant:** `api/app/chat/` (tools the AI may call) and `web/src/app/(app)/assistant/Assistant.tsx`.
+
+The tests in `api/tests/` and `web/src/lib/*.test.ts` are short worked examples of each rule.
+
+## Glossary
+
+Indian GST and retail terms used in the code:
+
+| Term | Meaning |
+|---|---|
+| **GST** | Goods and Services Tax, India's sales tax, charged as a percentage on top of the price. |
+| **CGST + SGST** | Central + State GST. Charged together, half each, when buyer and seller are in the **same state** (`supply_type = "intra"`). 18% GST = 9% CGST + 9% SGST. |
+| **IGST** | Integrated GST, the full rate in one tax, charged when they are in **different states** (`supply_type = "inter"`). |
+| **GSTIN** | 15-character GST registration number. The first 2 digits are the state code, then the PAN, and the last character is a checksum (`core/india.py`). |
+| **State code** | 2-digit GST code of an Indian state (27 = Maharashtra). Decides intra- vs inter-state. |
+| **HSN / SAC** | Code that classifies a product (HSN) or service (SAC); it decides the GST rate. |
+| **GST slabs** | Allowed rates: 0, 0.25, 3, 5, 18 and 40%. Bills dated before **22 Sep 2025** ("GST 2.0") could also use 12% and 28%. |
+| **Taxable value** | Amount before GST ("rate before GST" × quantity). |
+| **Input tax credit (ITC)** | GST the shop paid on purchases and expenses; it is subtracted from the GST collected on sales. Net GST due = output tax (sales) − ITC. |
+| **Round-off** | Small adjustment (at most ±₹10, usually under ₹1) printed on bills to make the total a whole rupee. |
+| **Printed total** | The total as printed on a scanned bill; compared with the computed total to catch reading errors. |
+| **kind** | Every bill is a `sale` (shop sells), `purchase` (stock bought to resell) or `expense` (rent, power, salaries …). |
+| **Paise** | 1 rupee = 100 paise. The browser does all money maths in whole paise to avoid floating-point errors; the API uses `Decimal`. |
+| **FY** | Indian financial year, 1 April – 31 March, shown as "FY 2026-27" (`core/dates.py`). |
+| **IST** | Indian Standard Time (UTC+5:30); "today" is always the date in India (`today_ist()`). |
+| **Kirana** | A small neighbourhood grocery store, the app's target user. |
+| **P&L** | Profit and loss: sales − purchases − expenses, on a cash basis (no stock adjustment). |
+
 ## Folder structure
 
 ```

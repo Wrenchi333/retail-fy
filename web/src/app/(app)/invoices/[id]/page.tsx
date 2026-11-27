@@ -6,7 +6,8 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
 import { KindBadge, PaymentBadge } from "@/components/invoice/badges";
-import { draftFromInvoice, InvoiceForm } from "@/components/invoice/InvoiceForm";
+import { draftFromInvoice } from "@/components/invoice/draft";
+import { InvoiceForm } from "@/components/invoice/InvoiceForm";
 import { Alert, Button, PageHeader } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/dates";

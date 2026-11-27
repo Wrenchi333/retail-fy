@@ -1,5 +1,8 @@
 "use client";
 
+// Sales & P&L page: profit and loss for a daily / weekly / monthly / financial-year period (chosen in the
+// URL as ?period=…), the GST position, a statement table and product performance. Figures come from
+// api/app/services/analytics.py as decimal strings; profit is cash-basis (sales − purchases − expenses).
 import clsx from "clsx";
 import { Download } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -37,8 +40,10 @@ export function SalesReport() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    // `live` ignores a slow reply after the user has already switched to another period.
     let live = true;
     setLoading(true);
+    // Load the P&L first, then the products for exactly the same date range.
     api<PL>(`/api/analytics/pl?period=${period}`)
       .then((res) => {
         if (!live) return;

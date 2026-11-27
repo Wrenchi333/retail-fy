@@ -51,6 +51,9 @@ Windows Smart App Control blocks some compiled Python packages (psycopg, SQLAlch
 therefore uses SQLAlchemy 2.0 (pure-Python fallback), the pure-Python `pg8000` driver, and an embedded Postgres 16 from
 the `pgserver` package. Needs Python 3.11+ and Node 20+.
 
+**Day to day:** after the one-time setup below, double-click **`Start Retail-FY.bat`**. It starts the database, the
+API (reading `.env`) and the web app in their own windows, waits until the app answers and opens http://localhost:3001.
+
 ```powershell
 cd api
 python -m venv .venv

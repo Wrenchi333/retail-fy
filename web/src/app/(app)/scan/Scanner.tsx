@@ -1,5 +1,8 @@
 "use client";
 
+// Scan page: upload bill files or take photos. Each file becomes a background "job" on the API
+// (AI reading in api/app/extraction/pipeline.py); this page polls the jobs and links each finished
+// one to its review screen (/scan/<jobId>). Nothing is saved as an invoice until the user reviews it.
 import clsx from "clsx";
 import { AlertTriangle, Camera, CheckCircle2, FileText, Loader2, RotateCcw, Trash2, Upload, XCircle } from "lucide-react";
 import Link from "next/link";
@@ -37,7 +40,7 @@ export function Scanner() {
       .catch(() => undefined);
   }, []);
 
-  // Poll unfinished jobs.
+  // Poll unfinished jobs every 1.5 s; polling stops by itself once none are queued or running.
   const active = jobs.filter((j) => j.status === "queued" || j.status === "running").map((j) => j.id);
   const activeKey = active.join(",");
   useEffect(() => {
@@ -55,6 +58,7 @@ export function Scanner() {
       const files = Array.from(list);
       if (!files.length) return;
       setError(null);
+      // Quick checks in the browser so the user hears about a wrong file at once; the API checks again.
       const maxBytes = (config?.max_upload_mb ?? 20) * 1024 * 1024;
       const exts = (config?.accept ?? "").split(",");
       const ok: File[] = [];

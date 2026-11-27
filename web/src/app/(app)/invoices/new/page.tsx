@@ -3,7 +3,8 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 
-import { emptyDraft, InvoiceForm } from "@/components/invoice/InvoiceForm";
+import { emptyDraft } from "@/components/invoice/draft";
+import { InvoiceForm } from "@/components/invoice/InvoiceForm";
 import { PageHeader } from "@/components/ui";
 import { api } from "@/lib/api";
 import type { Invoice, Kind } from "@/lib/types";

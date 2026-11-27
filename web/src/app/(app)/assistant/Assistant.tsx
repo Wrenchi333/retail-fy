@@ -1,5 +1,7 @@
 "use client";
 
+// The AI assistant page: chat history (sidebar on desktop, dialog on phones), the conversation, and the input box.
+// The open chat's id lives in the URL (?c=<id>), so a chat can be bookmarked and the Back button works.
 import clsx from "clsx";
 import { ArrowUp, Bot, Check, History, Loader2, MessageSquarePlus, Square, Trash2, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -27,16 +29,16 @@ export function Assistant() {
   const params = useSearchParams();
   const activeId = params.get("c");
 
-  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [enabled, setEnabled] = useState<boolean | null>(null); // null while checking whether the server has an AI key
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [messages, setMessages] = useState<UiMessage[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   const [loadError, setLoadError] = useState<string | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
-  const sessionRef = useRef<string | null>(activeId);
-  const skipLoadRef = useRef(false);
+  const abortRef = useRef<AbortController | null>(null); // cancels the answer in progress (Stop button)
+  const sessionRef = useRef<string | null>(activeId); // current chat id, readable inside the streaming callback
+  const skipLoadRef = useRef(false); // set when the server creates a new chat mid-answer, so we don't reload it
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -82,12 +84,22 @@ export function Assistant() {
     setMessages((ms) => (ms.length ? [...ms.slice(0, -1), fn(ms[ms.length - 1])] : ms));
   }
 
+  /**
+   * Sends a question and streams the answer. The API replies with server-sent events:
+   *   session → id of the chat (new chats get one on their first message)
+   *   delta   → the next piece of answer text
+   *   tool    → the assistant is looking something up (e.g. profit for a month): status running, then done/error
+   *   error   → the answer failed part-way
+   *   done    → the answer is saved (not needed here; the stream simply ends)
+   * Sent by api/app/chat/service.py.
+   */
   async function send(text: string) {
     const message = text.trim();
     if (!message || busy) return;
     setInput("");
     setBusy(true);
     setStatus("Assistant is answering…");
+    // Show the question at once, plus an empty answer bubble that fills in as text arrives.
     setMessages((ms) => [
       ...ms,
       { key: crypto.randomUUID(), role: "user", text: message, tools: [] },
@@ -117,6 +129,7 @@ export function Assistant() {
           updateLast((m) => ({ ...m, text: m.text + e.data.text }));
         } else if (e.event === "tool") {
           const t: ToolActivity = e.data;
+          // the done/error update replaces that tool's "running" chip; a new lookup adds a chip
           updateLast((m) => {
             const i = m.tools.findIndex((x) => x.name === t.name && x.status === "running");
             const tools = i >= 0 ? m.tools.map((x, j) => (j === i ? t : x)) : [...m.tools, t];

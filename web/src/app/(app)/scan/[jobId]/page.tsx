@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { emptyDraft, InvoiceForm, type InvoiceDraft } from "@/components/invoice/InvoiceForm";
+import { emptyDraft, type InvoiceDraft } from "@/components/invoice/draft";
+import { InvoiceForm } from "@/components/invoice/InvoiceForm";
 import { Alert, Button, PageHeader } from "@/components/ui";
 import { api } from "@/lib/api";
 import { draftFromScan, formatBytes, type Job } from "@/lib/scan";
