@@ -166,7 +166,12 @@ export function InvoiceList() {
 
       <div className={clsx("mt-5 transition-opacity", loading && data && "opacity-60")} aria-busy={loading}>
         <p className="mb-3 text-sm text-muted" role="status">
-          {!data ? "Loading…" : data.total ? `${first}–${last} of ${data.total} · ${formatINR(n(data.total_amount))} total` : ""}
+          {!data
+            ? "Loading…"
+            : data.total
+              ? // A rupee total only means something for one type (sales + purchases added together doesn't).
+                `${first}–${last} of ${data.total}${kind ? ` · ${formatINR(n(data.total_amount))} total incl. GST` : ""}`
+              : ""}
         </p>
 
         {data && data.total === 0 && (

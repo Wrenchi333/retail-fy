@@ -92,7 +92,7 @@ export function draftFromInvoice(inv: Invoice): InvoiceDraft {
   };
 }
 
-function toPayload(d: InvoiceDraft, interState: boolean) {
+function toPayload(d: InvoiceDraft, interState: boolean, allowDuplicate = false) {
   const gstin = gstinSchema.safeParse(d.party_gstin);
   return {
     kind: d.kind,
@@ -108,6 +108,7 @@ function toPayload(d: InvoiceDraft, interState: boolean) {
     notes: d.notes.trim() || null,
     printed_total: d.printed_total.trim() ? d.printed_total.trim().replace(/,/g, "") : null,
     round_off: d.round_off.trim() || "0",
+    allow_duplicate: allowDuplicate,
     lines: d.lines
       .filter((l) => l.name.trim() || l.rate_before_gst.trim())
       .map((l) => ({
@@ -168,6 +169,7 @@ export function InvoiceForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [duplicate, setDuplicate] = useState<{ id: string; message: string } | null>(null);
 
   useEffect(() => {
     api<State[]>("/api/meta/states").then(setStates).catch(() => undefined);
@@ -187,9 +189,10 @@ export function InvoiceForm({
   const printed = d.printed_total.trim() ? paiseFrom(d.printed_total.replace(/,/g, "")) : null;
   const mismatch = totalMismatch(printed, totals.total);
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  async function submit(e: React.FormEvent | null, allowDuplicate = false) {
+    e?.preventDefault();
     setFormError(null);
+    setDuplicate(null);
     const errs = validate(d);
     setErrors(errs);
     if (Object.keys(errs).length) {
@@ -198,8 +201,13 @@ export function InvoiceForm({
     }
     setBusy(true);
     try {
-      await onSubmit(toPayload(d, interState));
+      await onSubmit(toPayload(d, interState, allowDuplicate));
     } catch (err) {
+      if (err instanceof ApiError && err.status === 409 && err.data?.code === "duplicate_invoice") {
+        setDuplicate({ id: String(err.data.duplicate_of), message: err.message });
+        setBusy(false);
+        return;
+      }
       if (err instanceof ApiError) {
         setErrors(err.fields);
         setFormError(err.message);
@@ -213,6 +221,20 @@ export function InvoiceForm({
     <form onSubmit={submit} noValidate className="@container space-y-6">
       {banner}
       {formError && <Alert>{formError}</Alert>}
+      {duplicate && (
+        <div role="alert" className="rounded-xl border border-accent/50 bg-accent-soft p-4">
+          <p className="font-semibold">Looks like this bill is already saved</p>
+          <p className="mt-1 text-sm">{duplicate.message} Saving it again would count it twice.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <a href={`/invoices/${duplicate.id}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-lg border border-border bg-bg px-3 text-sm font-semibold">
+              Open the saved bill
+            </a>
+            <Button type="button" variant="secondary" loading={busy} onClick={() => submit(null, true)}>
+              Save anyway
+            </Button>
+          </div>
+        </div>
+      )}
 
       <section aria-labelledby="hdr" className="rounded-xl border border-border p-4 sm:p-6">
         <h2 id="hdr" className="sr-only">

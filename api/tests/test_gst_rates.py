@@ -51,6 +51,21 @@ def test_upsert_is_idempotent_and_updates(db, rates):
     assert sugar.rate == 18 and sugar.as_of == date(2026, 4, 1)
 
 
+def test_if_empty_does_not_overwrite_loaded_rates(db, rates, monkeypatch, capsys):
+    import sys
+
+    from app.seed import gst_rates as seed
+
+    sugar = db.scalar(select(GstRate).where(GstRate.item == "Sugar"))
+    sugar.rate, sugar.as_of = Decimal(18), date(2026, 4, 1)  # updated by hand after a rate change
+    db.commit()
+    monkeypatch.setattr(sys, "argv", ["gst_rates", "--if-empty"])
+    seed.main()  # what the container runs on every start
+    db.refresh(sugar)
+    assert sugar.rate == 18 and sugar.as_of == date(2026, 4, 1)
+    assert "already loaded" in capsys.readouterr().out
+
+
 def test_prune_removes_rows_missing_from_file(db, rates):
     upsert_rates(db, rates[:10], prune=True)
     db.commit()

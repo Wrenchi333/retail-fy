@@ -176,6 +176,20 @@ def test_without_ai_gives_blank_draft(owner, monkeypatch):
     assert owner.get("/api/scan/config").json()["ai_enabled"] is False
 
 
+def test_restart_fails_every_unfinished_job(owner, fake, db):
+    from app.extraction.pipeline import fail_interrupted_jobs
+    from app.models import Job
+
+    r = upload(owner, ("bill.txt", b"Sugar", "text/plain")).json()["results"][0]
+    job = db.get(Job, __import__("uuid").UUID(r["job"]["id"]))
+    job.status = "running"  # as if the server died mid-scan a moment ago
+    db.commit()
+    assert fail_interrupted_jobs() == 1
+    j = owner.get(f"/api/jobs/{job.id}").json()
+    assert j["status"] == "failed" and "Retry" in j["error"]
+    assert owner.post(f"/api/jobs/{job.id}/retry").status_code == 200
+
+
 def test_discard(owner, fake):
     r = upload(owner, ("bill.txt", b"Sugar", "text/plain")).json()["results"][0]
     upload_id = r["job"]["upload"]["id"]

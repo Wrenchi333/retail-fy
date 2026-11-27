@@ -3,6 +3,8 @@
     python -m app.seed.gst_rates                        # bundled app/seed/data/gst_rates.csv
     python -m app.seed.gst_rates --file new.csv --as-of 2026-04-01
     python -m app.seed.gst_rates --prune                # also delete rows missing from the file
+    python -m app.seed.gst_rates --if-empty             # only when the table is empty (used on API start-up,
+                                                        # so a restart never undoes rates loaded by hand)
 
 Edit the CSV and re-run to update rates without a deploy. Row order is the display order. Columns:
 item, category, hsn, rate, previous_rate, note, keywords
@@ -96,10 +98,14 @@ def main() -> None:
     parser.add_argument("--file", type=Path, default=DEFAULT_FILE)
     parser.add_argument("--as-of", type=date.fromisoformat, default=AS_OF, help="date the rates were verified")
     parser.add_argument("--prune", action="store_true", help="delete rows not in the file")
+    parser.add_argument("--if-empty", action="store_true", help="do nothing if the table already has rates")
     args = parser.parse_args()
 
     rows = load_csv(args.file)
     with new_session() as db:
+        if args.if_empty and db.scalar(select(func.count()).select_from(GstRate)):
+            print("GST rate table already loaded — leaving it as is (run without --if-empty to update).")
+            return
         n = upsert_rates(db, rows, args.as_of, args.prune)
         db.commit()
         total = db.scalar(select(func.count()).select_from(GstRate))

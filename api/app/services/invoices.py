@@ -22,6 +22,36 @@ class UploadLinkError(ValueError):
     pass
 
 
+class DuplicateInvoice(Exception):
+    def __init__(self, existing: Invoice):
+        super().__init__("duplicate invoice")
+        self.existing = existing
+
+
+def _norm(value: str | None) -> str:
+    return "".join((value or "").lower().split())
+
+
+def find_duplicate(db: Session, data: InvoiceIn, exclude_id: uuid.UUID | None = None) -> Invoice | None:
+    """Same type + same bill number + same party (by GSTIN, else by name, ignoring case and spaces)."""
+    number = _norm(data.invoice_number)
+    if not number:
+        return None
+    stmt = select(Invoice).where(
+        Invoice.kind == data.kind,
+        func.lower(func.replace(func.coalesce(Invoice.invoice_number, ""), " ", "")) == number,
+    )
+    if data.party_gstin:
+        stmt = stmt.where(Invoice.party_gstin == data.party_gstin)
+    elif _norm(data.party_name):
+        stmt = stmt.where(func.lower(func.replace(func.coalesce(Invoice.party_name, ""), " ", "")) == _norm(data.party_name))
+    else:
+        stmt = stmt.where(Invoice.party_name.is_(None), Invoice.party_gstin.is_(None))
+    if exclude_id:
+        stmt = stmt.where(Invoice.id != exclude_id)
+    return db.scalar(stmt.order_by(Invoice.created_at).limit(1))
+
+
 def _link_upload(db: Session, invoice: Invoice, upload_id: uuid.UUID | None) -> None:
     if upload_id is None or upload_id == invoice.upload_id:
         return
@@ -101,6 +131,8 @@ def to_out(inv: Invoice) -> InvoiceOut:
 
 
 def create_invoice(db: Session, shop: Shop, user_id: uuid.UUID | None, data: InvoiceIn, source: str = "manual") -> Invoice:
+    if not data.allow_duplicate and (existing := find_duplicate(db, data)):
+        raise DuplicateInvoice(existing)
     invoice = Invoice(source=source, created_by=user_id)
     _apply(db, shop, invoice, data)
     _link_upload(db, invoice, data.upload_id)

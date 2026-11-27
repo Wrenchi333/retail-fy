@@ -5,7 +5,8 @@ import uuid
 from decimal import Decimal
 from difflib import SequenceMatcher
 
-from sqlalchemy import select
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models import Product
@@ -62,15 +63,19 @@ class ProductMatcher:
     def match_or_create(self, name: str, hsn: str | None, gst_percent: Decimal, unit: str) -> Product:
         product = self.find(name, hsn)
         if product is None:
-            product = Product(
-                name=name.strip()[:200],
-                name_key=name_key(name),
-                hsn=clean_hsn(hsn),
-                default_gst_percent=gst_percent,
-                unit=unit,
-            )
-            self.db.add(product)
-            self.db.flush()
+            key, code = name_key(name), clean_hsn(hsn)
+            product = Product(name=name.strip()[:200], name_key=key, hsn=code, default_gst_percent=gst_percent, unit=unit)
+            try:
+                with self.db.begin_nested():  # savepoint: a clash undoes only this insert
+                    self.db.add(product)
+                    self.db.flush()
+            except IntegrityError:
+                # Another save created the same product a moment ago — use that one.
+                product = self.db.scalar(
+                    select(Product).where(Product.name_key == key, func.coalesce(Product.hsn, "") == (code or ""))
+                )
+                if product is None:
+                    raise
             self.products.append(product)
         else:
             # Fill in details the product was missing.

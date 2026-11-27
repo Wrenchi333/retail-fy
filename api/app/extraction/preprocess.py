@@ -9,14 +9,17 @@ from PIL import Image, ImageOps
 from app.extraction.filetypes import HEIC, JPEG, PNG, WEBP, FileType
 
 MAX_LLM_SIDE = 1800  # px, longest side sent to the model
-MAX_PIXELS = 60_000_000  # refuse decompression bombs
+MAX_STORED_SIDE = 3000  # px, longest side of the stored copy — plenty to read a bill
+MAX_PIXELS = 60_000_000  # largest image decoded at full size (PNG/WEBP/HEIC)
+# JPEGs are decoded at 1/2, 1/4 or 1/8 scale ("draft" mode), so even 200 MP phone photos stay small in memory.
+MAX_JPEG_PIXELS = 250_000_000
 MAX_TEXT = 30_000  # characters sent to the model
 MAX_PDF_PAGES = 10
 MIN_TEXT_PER_PAGE = 80  # below this a PDF is treated as scanned
 MAX_SHEET_ROWS = 300
 MAX_SHEET_COLS = 30
 
-Image.MAX_IMAGE_PIXELS = MAX_PIXELS
+Image.MAX_IMAGE_PIXELS = MAX_JPEG_PIXELS // 2  # Pillow refuses anything over twice this (decompression bombs)
 try:  # HEIC/HEIF photos from iPhones
     from pillow_heif import register_heif_opener
 
@@ -41,10 +44,20 @@ class PreparedDoc:
 
 # ---- images ------------------------------------------------------------------------------------------------------
 
-def _open_image(data: bytes) -> Image.Image:
+def _open_image(data: bytes, max_side: int) -> Image.Image:
+    """Open, rotate upright and shrink to at most `max_side` px — without ever decoding a huge photo at full size."""
     try:
         img = Image.open(io.BytesIO(data))
+        pixels = img.size[0] * img.size[1]
+        if img.format == "JPEG":
+            if pixels > MAX_JPEG_PIXELS:
+                raise UnreadableFile("Image is too large")
+            img.draft("RGB", (max_side, max_side))  # decode at reduced scale straight from the file
+        elif pixels > MAX_PIXELS:
+            raise UnreadableFile("Image is too large — save it as a JPEG photo or a smaller image")
         img.load()
+    except UnreadableFile:
+        raise
     except Image.DecompressionBombError as e:
         raise UnreadableFile("Image is too large") from e
     except Exception as e:
@@ -58,12 +71,14 @@ def _open_image(data: bytes) -> Image.Image:
             img = background
         else:
             img = img.convert("RGB")
+    if max(img.size) > max_side:
+        img.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
     return img
 
 
 def sanitize_image(data: bytes, ftype: FileType) -> tuple[bytes, FileType]:
-    """Re-encode without any metadata (drops EXIF incl. GPS location). HEIC is stored as JPEG."""
-    img = _open_image(data)
+    """Re-encode without any metadata (drops EXIF incl. GPS location), at most 3000 px. HEIC is stored as JPEG."""
+    img = _open_image(data, MAX_STORED_SIDE)
     out = io.BytesIO()
     if ftype == PNG:
         img.save(out, "PNG", optimize=True)
@@ -173,7 +188,7 @@ def prepare(data: bytes, ftype: FileType) -> PreparedDoc:
     doc = PreparedDoc(family=ftype.family)
     try:
         if ftype.family == "image":
-            img = _open_image(data)
+            img = _open_image(data, MAX_LLM_SIDE)
             doc.images.append((image_for_llm(img), "image/jpeg"))
         elif ftype.family == "pdf":
             _pdf(data, doc)

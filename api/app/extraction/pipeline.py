@@ -108,13 +108,14 @@ def run_extraction_job(job_id: uuid.UUID) -> None:
         db.commit()
 
 
-def fail_interrupted_jobs(older_than_minutes: int = 10) -> int:
-    """On API start: jobs left running by a restart can't finish — mark them so the user can retry."""
-    cutoff = dt.datetime.now(dt.UTC) - dt.timedelta(minutes=older_than_minutes)
+def fail_interrupted_jobs() -> int:
+    """On API start: jobs are in-process background tasks, so any still queued/running were cut off by the
+    restart and will never finish. Mark them failed so the user gets a Retry button.
+    shortcut: assumes one API instance; with several, a restarting one would fail its siblings' live jobs."""
     with new_session() as db:
         res = db.execute(
             update(Job)
-            .where(Job.status.in_(("queued", "running")), Job.created_at < cutoff)
+            .where(Job.status.in_(("queued", "running")))
             .values(status="failed", error="Interrupted by a restart — press Retry.")
         )
         db.commit()

@@ -76,6 +76,8 @@ class InvoiceIn(BaseModel):
     lines: list[InvoiceLineIn] = Field(min_length=1, max_length=200)
     # Set when saving a reviewed scan: links the stored original file to the invoice.
     upload_id: uuid.UUID | None = None
+    # The same bill number from the same party is refused once (409) unless the user confirms.
+    allow_duplicate: bool = False
 
     @field_validator("date")
     @classmethod

@@ -19,8 +19,16 @@ from app.schemas.auth import LoginIn, MeOut, Message, ShopOut, ShopUpdate, Signu
 
 router = APIRouter(prefix="/api", tags=["auth"])
 
-# 10 failed logins per email (or IP) per 15 minutes.
+# Lockout is per email: 10 failed logins per 15 minutes. The per-IP counter is only a loose flood guard,
+# because many users can share one IP (a shop's Wi-Fi, or every request arriving via the web proxy).
 login_limiter = RateLimiter(limit=10, window_seconds=15 * 60)
+login_ip_limiter = RateLimiter(limit=200, window_seconds=15 * 60)
+# New accounts per IP per hour.
+signup_limiter = RateLimiter(limit=10, window_seconds=60 * 60)
+
+
+def client_ip(request: Request) -> str:
+    return request.client.host if request.client else "-"
 
 
 def _me(user: User, shop: Shop) -> MeOut:
@@ -34,7 +42,11 @@ def _sign_in(response: Response, user: User) -> None:
 
 
 @router.post("/auth/signup", response_model=MeOut, status_code=status.HTTP_201_CREATED)
-def signup(body: SignupIn, response: Response, db: DbSession) -> MeOut:
+def signup(body: SignupIn, request: Request, response: Response, db: DbSession) -> MeOut:
+    ip = client_ip(request)
+    if signup_limiter.is_limited(ip):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many new accounts from this network. Try again later.")
+    signup_limiter.hit(ip)
     email = body.email.lower()
     if db.scalar(select(User.id).where(User.email == email)):
         raise HTTPException(status.HTTP_409_CONFLICT, "An account with this email already exists")
@@ -59,15 +71,15 @@ def signup(body: SignupIn, response: Response, db: DbSession) -> MeOut:
 @router.post("/auth/login", response_model=MeOut)
 def login(body: LoginIn, request: Request, response: Response, db: DbSession) -> MeOut:
     email = body.email.lower()
-    keys = [f"email:{email}", f"ip:{request.client.host if request.client else '-'}"]
-    if any(login_limiter.is_limited(k) for k in keys):
+    ip = client_ip(request)
+    if login_limiter.is_limited(email) or login_ip_limiter.is_limited(ip):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many attempts. Try again in 15 minutes.")
 
     user = db.scalar(select(User).where(User.email == email))
     ok = verify_password(user.password_hash if user else DUMMY_HASH, body.password)
     if not (user and ok and user.is_active):
-        for k in keys:
-            login_limiter.hit(k)
+        login_limiter.hit(email)
+        login_ip_limiter.hit(ip)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong email or password")
 
     user.last_login_at = datetime.now(UTC)

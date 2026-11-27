@@ -16,4 +16,4 @@ COPY . .
 
 EXPOSE 8000
 # Migrate, (re)load the GST rate table, then serve on the platform's $PORT (Render/Railway set it).
-CMD ["sh", "-c", "alembic upgrade head && python -m app.seed.gst_rates && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]
+CMD ["sh", "-c", "alembic upgrade head && python -m app.seed.gst_rates --if-empty && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]

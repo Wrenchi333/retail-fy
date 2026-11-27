@@ -3,6 +3,8 @@ export class ApiError extends Error {
     public status: number,
     message: string,
     public fields: Record<string, string> = {},
+    /** Structured error body, e.g. { code: "duplicate_invoice", duplicate_of: "…" } */
+    public data: Record<string, unknown> | null = null,
   ) {
     super(message);
   }
@@ -22,6 +24,9 @@ function parseError(status: number, body: unknown): ApiError {
     return new ApiError(status, Object.values(fields)[0] ?? "Please check the form", fields);
   }
   if (typeof detail === "string") return new ApiError(status, detail);
+  if (detail && typeof detail === "object" && typeof (detail as { message?: unknown }).message === "string") {
+    return new ApiError(status, (detail as { message: string }).message, {}, detail as Record<string, unknown>);
+  }
   return new ApiError(status, status >= 500 ? "Server error — please try again" : "Request failed");
 }
 

@@ -89,6 +89,32 @@ def test_products_are_matched_fuzzily_and_created_once(owner):
     assert owner.get("/api/products", params={"q": "atta"}).json()[0]["name"] == "Aashirvaad Atta 5 kg"
 
 
+def test_concurrent_new_product_reuses_the_one_just_created():
+    from decimal import Decimal as Dec
+
+    from sqlalchemy import func as f
+    from sqlalchemy import select
+
+    from app.db import new_session
+    from app.models import Product, Shop
+    from app.services.products import ProductMatcher
+
+    with new_session() as s:
+        shop = Shop(name="Race", state_code="27")
+        s.add(shop)
+        s.commit()
+    with new_session(shop.id) as first:
+        matcher = ProductMatcher(first)
+        assert matcher.products == []  # loaded before the other save lands
+        with new_session(shop.id) as second:  # another request saves a bill with the same new item
+            second.add(Product(name="Sugar 1 kg", name_key=name_key("Sugar 1 kg"), hsn="1701"))
+            second.commit()
+        p = matcher.match_or_create("Sugar 1 kg", "1701", Dec(5), "kg")
+        first.commit()
+        assert p.name == "Sugar 1 kg"
+        assert first.scalar(select(f.count()).select_from(Product)) == 1
+
+
 def test_name_key_normalises():
     assert name_key("Aashirvaad Atta 5Kg.") == name_key("aashirvaad  atta 5 kg") == "aashirvaad atta 5 kg"
     assert name_key("Bisleri 1Ltr") == "bisleri 1 l"
@@ -131,6 +157,34 @@ def test_update_replaces_lines_and_recomputes(owner):
     out = res.json()
     assert len(out["items"]) == 1 and D(out["grand_total"]) == D("420.00")
     assert out["payment_status"] == "unpaid"
+
+
+def test_same_bill_twice_needs_confirmation(owner):
+    first = owner.post("/api/invoices", json=sale(kind="purchase", invoice_number="PWM/42", party_name="Pune Wholesale Mart")).json()
+
+    # Same number and supplier, written differently → refused with a pointer to the saved bill.
+    again = sale(kind="purchase", invoice_number="pwm / 42", party_name="pune wholesale  mart")
+    res = owner.post("/api/invoices", json=again)
+    assert res.status_code == 409
+    detail = res.json()["detail"]
+    assert detail["code"] == "duplicate_invoice" and detail["duplicate_of"] == first["id"]
+    assert "PWM/42" in detail["message"]
+
+    # Confirmed by the user → saved.
+    assert owner.post("/api/invoices", json={**again, "allow_duplicate": True}).status_code == 201
+
+    # Not duplicates: other supplier, other type, or no bill number.
+    assert owner.post("/api/invoices", json=sale(kind="purchase", invoice_number="PWM/42", party_name="Other Traders")).status_code == 201
+    assert owner.post("/api/invoices", json=sale(kind="expense", invoice_number="PWM/42", party_name="Pune Wholesale Mart")).status_code == 201
+    assert owner.post("/api/invoices", json=sale(kind="purchase", invoice_number=None, party_name="Pune Wholesale Mart")).status_code == 201
+    assert owner.post("/api/invoices", json=sale(kind="purchase", invoice_number=None, party_name="Pune Wholesale Mart")).status_code == 201
+
+
+def test_duplicate_matched_by_gstin_when_present(owner):
+    g = gstin("24")
+    owner.post("/api/invoices", json=sale(kind="purchase", invoice_number="G-1", party_gstin=g, party_name="Gujarat Agro"))
+    res = owner.post("/api/invoices", json=sale(kind="purchase", invoice_number="G-1", party_gstin=g, party_name="Gujarat Agro Foods LLP"))
+    assert res.status_code == 409
 
 
 def test_delete(owner):

@@ -37,6 +37,36 @@ def test_login_and_wrong_password(client):
     assert client.get("/api/auth/me").status_code == 200
 
 
+def test_failed_logins_for_others_do_not_lock_out_a_user(client):
+    # Everyone arrives from the same IP (the web proxy); strangers' typos must not block this user.
+    signup(client)
+    for i in range(30):
+        client.post("/api/auth/login", json={"email": f"someone{i}@example.com", "password": "wrong-pass"})
+    res = client.post("/api/auth/login", json={"email": "owner@example.com", "password": SIGNUP["password"]})
+    assert res.status_code == 200
+
+
+def test_signup_is_rate_limited_per_ip(client):
+    for i in range(10):
+        assert client.post("/api/auth/signup", json={**SIGNUP, "email": f"u{i}@example.com"}).status_code == 201
+        client.cookies.clear()
+    assert client.post("/api/auth/signup", json={**SIGNUP, "email": "u10@example.com"}).status_code == 429
+
+
+def test_rate_limiter_forgets_old_keys(monkeypatch):
+    from app.core import rate_limit
+
+    clock = [1000.0]
+    monkeypatch.setattr(rate_limit.time, "monotonic", lambda: clock[0])
+    rl = rate_limit.RateLimiter(limit=2, window_seconds=60)
+    assert not rl.is_limited("never-seen") and len(rl) == 0  # checking doesn't create keys
+    rl.hit("a")
+    rl.hit("a")
+    assert rl.is_limited("a") and len(rl) == 1
+    clock[0] += 61
+    assert not rl.is_limited("a") and len(rl) == 0  # expired keys are dropped
+
+
 def test_login_is_rate_limited(client):
     signup(client)
     for _ in range(10):

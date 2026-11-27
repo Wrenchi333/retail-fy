@@ -75,6 +75,38 @@ def test_sanitize_strips_exif_and_gps_but_keeps_rotation():
     assert img.size == (20, 40)  # rotated upright, so no Orientation tag is needed
 
 
+def test_big_phone_photo_is_decoded_small_and_stored_at_3000px():
+    from app.extraction import preprocess
+
+    raw = files.jpeg_with_gps(size=(8000, 6000), orientation=6)  # 48 MP, rotated 90°
+    seen = []
+    real_draft = Image.Image.draft
+
+    def spy(self, mode, size):
+        out = real_draft(self, mode, size)
+        seen.append(self.size)  # size the decoder will actually produce
+        return out
+
+    import unittest.mock as um
+
+    with um.patch.object(Image.Image, "draft", spy):
+        clean, kind = sanitize_image(raw, ft.JPEG)
+    assert seen and max(seen[0]) <= 4000  # never decoded at 8000 px
+    img = Image.open(io.BytesIO(clean))
+    assert kind == ft.JPEG and img.size == (2250, 3000)  # upright and capped
+    assert len(img.getexif()) == 0
+    doc = prepare(raw, ft.JPEG)
+    assert max(Image.open(io.BytesIO(doc.images[0][0])).size) == preprocess.MAX_LLM_SIDE
+
+
+def test_oversized_non_jpeg_is_refused(monkeypatch):
+    from app.extraction import preprocess
+
+    monkeypatch.setattr(preprocess, "MAX_PIXELS", 100)
+    with pytest.raises(UnreadableFile, match="too large"):
+        sanitize_image(files.png(size=(20, 20)), ft.PNG)
+
+
 def test_transparent_png_flattened_and_large_image_resized_for_model():
     doc = prepare(files.png(size=(4000, 1000)), ft.PNG)
     img = Image.open(io.BytesIO(doc.images[0][0]))

@@ -9,6 +9,7 @@ from app.api.deps import CurrentCtx
 from app.models import Product
 from app.schemas.invoice import EXPENSE_CATEGORIES, InvoiceIn, InvoiceOut, InvoicePage, ProductOut
 from app.services.invoices import (
+    DuplicateInvoice,
     InvoiceNotFound,
     UploadLinkError,
     create_invoice,
@@ -49,6 +50,17 @@ def invoices(
 def create(body: InvoiceIn, ctx: CurrentCtx) -> InvoiceOut:
     try:
         invoice = create_invoice(ctx.db, ctx.shop, ctx.user.id, body)
+    except DuplicateInvoice as e:
+        old = e.existing
+        who = old.party_name or old.party_gstin or "this party"
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            {
+                "code": "duplicate_invoice",
+                "message": f"Bill {old.invoice_number} from {who} is already saved (dated {old.date:%d %b %Y}).",
+                "duplicate_of": str(old.id),
+            },
+        ) from None
     except UploadLinkError as e:
         raise HTTPException(status.HTTP_409_CONFLICT, str(e)) from None
     ctx.db.commit()

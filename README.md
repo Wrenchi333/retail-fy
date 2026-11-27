@@ -42,7 +42,7 @@ docker compose exec api python -m app.seed.demo     # demo kirana store, ~5 mont
 | MinIO console | http://localhost:9001 (retailfy / retailfy-dev-secret) |
 | Postgres | localhost:5433, user/password/db `retailfy` |
 
-The API container migrates the database and loads the GST rate table every time it starts. Host ports avoid 3000/8000
+The API container migrates the database on every start and loads the GST rate table the first time. Host ports avoid 3000/8000
 so another app can run alongside.
 
 ## 2. Run it without Docker (Windows)
@@ -153,7 +153,7 @@ to the API, so the sign-in cookie stays first-party.
 - *Railway:* new project → add **PostgreSQL** → add a service from this repo with **Root Directory = `api`** (it builds
   the Dockerfile). Set `DATABASE_URL=${{Postgres.DATABASE_URL}}` and the variables below.
 
-The container migrates the database, loads GST rates and listens on `$PORT` by itself.
+The container migrates the database, loads GST rates on first start and listens on `$PORT` by itself.
 
 Production checklist:
 
