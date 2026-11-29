@@ -49,9 +49,12 @@ def start() -> None:
         print(f"Initialised {DATA}")
     if run("pg_ctl", "status", "-D", str(DATA), check=False).returncode != 0:
         # No output capture: the server inherits pg_ctl's handles and would keep a pipe open forever.
+        # Windows: detach from this console, or closing the window (or Ctrl+C) also kills the server.
+        detach = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0
         subprocess.run(
             [str(BIN / "pg_ctl"), "start", "-D", str(DATA), "-l", str(LOG), "-w", "-o", f"-p {PORT} -h 127.0.0.1"],
             check=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            creationflags=detach,
         )
     if not psql("SELECT 1 FROM pg_roles WHERE rolname = 'retailfy'"):
         psql("CREATE ROLE retailfy LOGIN PASSWORD 'retailfy'")

@@ -38,7 +38,8 @@ if errorlevel 1 (
 echo Waiting for the app to be ready...
 for /l %%i in (1,1,60) do (
   curl.exe -s -o nul http://localhost:3001/login && goto ready
-  timeout /t 2 /nobreak >nul
+  rem ~2 s pause; ping works even without a keyboard-attached console, unlike timeout
+  ping -n 3 127.0.0.1 >nul
 )
 echo [!] The app did not answer within 2 minutes - check the "Retail-FY API" and "Retail-FY web" windows.
 pause

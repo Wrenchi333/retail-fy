@@ -12,7 +12,10 @@ class ExtractedLine(BaseModel):
     name: str = Field(description="Item / service description as printed (English if possible)")
     hsn: str | None = Field(description="HSN or SAC code if printed, digits only")
     qty: float | None = Field(description="Quantity")
-    unit: str | None = Field(description="Unit such as pcs, kg, g, l, ml, box, nos")
+    unit: str | None = Field(
+        description="Unit the quantity counts (pcs, kg, l, box, nos), from the bill's unit column. "
+        "Not the pack size in the item name: 12 x 'Biscuits 800g' is 12 pcs. null if no unit is printed"
+    )
     rate_before_gst: float | None = Field(description="Price per unit EXCLUDING GST")
     gst_percent: float | None = Field(description="Total GST rate for the line (CGST+SGST combined, or IGST), e.g. 5 or 18")
     amount: float | None = Field(description="Line amount exactly as printed on the bill")

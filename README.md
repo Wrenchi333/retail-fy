@@ -94,8 +94,8 @@ The API reads these from the environment (Docker Compose loads `.env`). Defaults
 | `S3_ENDPOINT_URL`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_REGION` | MinIO values | Any S3-compatible service (AWS S3, Cloudflare R2, MinIO). |
 | `LLM_PROVIDER` | `gemini` | `none` turns AI off (scans become manual entry; the assistant is disabled). |
 | `GEMINI_API_KEY` | — | From https://aistudio.google.com/apikey. Never commit it. |
-| `GEMINI_MODEL` | `gemini-3.8-flash` | Latest stable Flash as of Nov 2026; check https://ai.google.dev/gemini-api/docs/models. |
-| `GEMINI_FALLBACK_MODELS` | `gemini-4-hydrogen,gemini-3.5-flash-lite` | Tried at once if the main model is overloaded or out of quota. |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Answered every request in under 1 s in Nov 2026 tests, while 3.5/3.8-flash were often overloaded (503) or hung; check https://ai.google.dev/gemini-api/docs/models. |
+| `GEMINI_FALLBACK_MODELS` | `gemini-4-hydrogen,gemini-3.5-flash` | Tried at once if the main model is overloaded or out of quota. |
 | `GEMINI_THINKING_LEVEL` | `low` | Fast enough for a bill in a few seconds; dropped automatically if a model rejects it. |
 | `OCR_FIRST` / `TESSERACT_CMD` | `false` / — | OCR photos locally and send text to Gemini (cheaper); path to `tesseract` if not on PATH. |
 
