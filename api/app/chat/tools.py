@@ -307,8 +307,8 @@ TOOLS: list[ToolSpec] = [
     ),
     ToolSpec(
         "search_gst_documents",
-        "Search official GST documents (GST Council and CBIC: GST 2.0 rate changes and FAQs from Sep 2025, CBIC 'GST "
-        "Concept & Status' from Apr 2019) for rules, rates, schemes, returns, deadlines and definitions. Returns passages "
+        "Search official GST documents (GST Council and CBIC: 57th Council recommendations and FAQs from Oct 2026, "
+        "GST 2.0 rate changes and FAQs from Sep 2025, CBIC 'GST Concept & Status' from Apr 2019) for rules, rates, schemes, returns, deadlines and definitions. Returns passages "
         "with their source, date and page. Write the query in English.",
         {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]},
     ),

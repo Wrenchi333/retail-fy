@@ -1,5 +1,20 @@
 [
   {
+    "file": "gst-57th-council-faq-oct-2026.pdf",
+    "title": "FAQs on the recommendations of the 57th GST Council",
+    "publisher": "GST Council",
+    "published": "2026-10-09",
+    "url": "https://www.gstcouncil.gov.in/sites/default/files/2026-10/faqs_on_recommendations_made_in_57th_gst_council_meeting.pdf",
+    "tables": true
+  },
+  {
+    "file": "gst-57th-council-press-release-oct-2026.pdf",
+    "title": "Recommendations of the 57th GST Council meeting",
+    "publisher": "GST Council / Press Information Bureau",
+    "published": "2026-10-09",
+    "url": "https://www.gstcouncil.gov.in/sites/default/files/2026-10/press_release.pdf"
+  },
+  {
     "file": "gst-2.0-faq-sep-2025.pdf",
     "title": "FAQs on the decisions of the 56th GST Council (GST 2.0)",
     "publisher": "GST Council / Press Information Bureau",
@@ -18,6 +33,14 @@
     "title": "GST Concept & Status",
     "publisher": "Central Board of Indirect Taxes and Customs (CBIC)",
     "published": "2019-04-01",
-    "url": "https://cbic-gst.gov.in/pdf/01042019_GST-Concept-Status.pdf"
+    "url": "https://cbic-gst.gov.in/pdf/01042019_GST-Concept-Status.pdf",
+    "exclude": [
+      "\\b9\\.4\\.13(\\.\\d+)?\\b",
+      "new return (system|design|filing)",
+      "late fee shall be completely waived",
+      "extended till \\d{2}\\.\\d{2}\\.(2018|2019)",
+      "four rates namely 5%, 12%, 18% and 28%"
+    ],
+    "exclude_reason": "superseded: the 2019 'New Return System' was never launched, the 2019 late-fee waivers and FY 2017-18 deadline extensions are over, and the 5/12/18/28% slabs were replaced by GST 2.0 in Sep 2025"
   }
 ]

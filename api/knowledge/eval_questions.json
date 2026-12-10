@@ -1,26 +1,192 @@
 [
-  {"question": "From which date do the new GST 2.0 rates apply?", "file": "gst-2.0-faq-sep-2025.pdf", "phrase": "effective from 22nd September, 2025"},
-  {"question": "Has the turnover limit for GST registration changed with the new rates?", "file": "gst-2.0-faq-sep-2025.pdf", "phrase": "no change in threshold of the registration"},
-  {"question": "Do I lose input tax credit on goods I bought before the rates changed?", "file": "gst-2.0-faq-sep-2025.pdf", "phrase": "Section 16(1) of CGST Act entitles"},
-  {"question": "I still have old stock in my shop. Which rate do I charge after the change?", "file": "gst-2.0-faq-sep-2025.pdf", "phrase": "If I already have stock on the date"},
-  {"question": "Do e-way bills for goods already on the road need to be cancelled when rates change?", "file": "gst-2.0-faq-sep-2025.pdf", "phrase": "rule 138 of CGST Rules"},
-  {"question": "Is plant based milk exempt like UHT milk?", "file": "gst-2.0-faq-sep-2025.pdf", "phrase": "plant-based milk"},
-  {"question": "Why is loose paneer taxed differently from cheese?", "file": "gst-2.0-faq-sep-2025.pdf", "phrase": "paneer sold in other than pre-packaged"},
-  {"question": "How much GST do medicines attract now?", "file": "gst-2.0-faq-sep-2025.pdf", "phrase": "concessional rate of GST of 5%"},
-  {"question": "What GST applies to a 350 cc motorbike?", "file": "gst-2.0-faq-sep-2025.pdf", "phrase": "The 40% rate is applicable only to motorcycles exceeding 350cc"},
-  {"question": "What is the new tax rate on bathing soap bars?", "file": "gst-2.0-faq-sep-2025.pdf", "phrase": "The new GST rate on toilet soap bar is 5%"},
-  {"question": "Why did the tax on coal go up?", "file": "gst-2.0-faq-sep-2025.pdf", "phrase": "Compensation Cess of Rs 400/ton"},
-  {"question": "Why is the 40 percent slab called special and which goods does it cover?", "file": "gst-2.0-faq-sep-2025.pdf", "phrase": "The special rate is applicable only on few select goods"},
-  {"question": "Has GST on cycles been reduced?", "file": "gst-2.0-faq-sep-2025.pdf", "phrase": "reduced to 5% on bicycles and its parts from 12%"},
-  {"question": "Is health insurance still taxed under GST?", "file": "gst-2.0-press-release-sep-2025.pdf", "phrase": "Exemption of GST on all individual health insurance policies"},
-  {"question": "Did GST on cement come down?", "file": "gst-2.0-press-release-sep-2025.pdf", "phrase": "Reduction of GST from 28% to 18% on Cement"},
-  {"question": "What is the new rate on air conditioners and televisions?", "file": "gst-2.0-press-release-sep-2025.pdf", "phrase": "28% to 18% on Air-conditioning machines"},
-  {"question": "When will the GST appeals tribunal start hearing cases?", "file": "gst-2.0-press-release-sep-2025.pdf", "phrase": "will be made operational for accepting appeals"},
-  {"question": "How do provisional refunds work when input tax is higher than output tax?", "file": "gst-2.0-press-release-sep-2025.pdf", "phrase": "90% provisional refunds"},
-  {"question": "What is the turnover limit for the composition scheme?", "file": "gst-concept-and-status-apr-2019.pdf", "phrase": "annual turnover up to Rs. 1.5 crore"},
-  {"question": "Up to what turnover is a shop selling goods exempt from GST registration?", "file": "gst-concept-and-status-apr-2019.pdf", "phrase": "Rs. 40 lakhs and Rs. 20 lakhs"},
-  {"question": "Do I have to pay the GST myself when I buy from an unregistered supplier?", "file": "gst-concept-and-status-apr-2019.pdf", "phrase": "reverse charge mechanism on receipt of supplies from unregistered suppliers"},
-  {"question": "Was the penalty for filing GSTR-3B late ever waived?", "file": "gst-concept-and-status-apr-2019.pdf", "phrase": "Late fee shall be completely waived"},
-  {"question": "When did tax deduction and collection at source start under GST?", "file": "gst-concept-and-status-apr-2019.pdf", "phrase": "TDS/TCS provisions shall be implemented from 01.10.2018"},
-  {"question": "What has the government done for small businesses facing GST problems?", "file": "gst-concept-and-status-apr-2019.pdf", "phrase": "Group of Ministers has been constituted to look into the issues being faced by MSMEs"}
+  {
+    "question": "From which date do the new GST 2.0 rates apply?",
+    "file": "gst-2.0-faq-sep-2025.pdf",
+    "phrase": "effective from 22nd September, 2025"
+  },
+  {
+    "question": "Has the turnover limit for GST registration changed with the new rates?",
+    "file": "gst-2.0-faq-sep-2025.pdf",
+    "phrase": "no change in threshold of the registration"
+  },
+  {
+    "question": "Do I lose input tax credit on goods I bought before the rates changed?",
+    "file": "gst-2.0-faq-sep-2025.pdf",
+    "phrase": "Section 16(1) of CGST Act entitles"
+  },
+  {
+    "question": "I still have old stock in my shop. Which rate do I charge after the change?",
+    "file": "gst-2.0-faq-sep-2025.pdf",
+    "phrase": "If I already have stock on the date"
+  },
+  {
+    "question": "Do e-way bills for goods already on the road need to be cancelled when rates change?",
+    "file": "gst-2.0-faq-sep-2025.pdf",
+    "phrase": "rule 138 of CGST Rules"
+  },
+  {
+    "question": "Is plant based milk exempt like UHT milk?",
+    "file": "gst-2.0-faq-sep-2025.pdf",
+    "phrase": "plant-based milk"
+  },
+  {
+    "question": "Why is loose paneer taxed differently from cheese?",
+    "file": "gst-2.0-faq-sep-2025.pdf",
+    "phrase": "paneer sold in other than pre-packaged"
+  },
+  {
+    "question": "How much GST do medicines attract now?",
+    "file": "gst-2.0-faq-sep-2025.pdf",
+    "phrase": "concessional rate of GST of 5%"
+  },
+  {
+    "question": "What GST applies to a 350 cc motorbike?",
+    "file": "gst-2.0-faq-sep-2025.pdf",
+    "phrase": "The 40% rate is applicable only to motorcycles exceeding 350cc"
+  },
+  {
+    "question": "What is the new tax rate on bathing soap bars?",
+    "file": "gst-2.0-faq-sep-2025.pdf",
+    "phrase": "The new GST rate on toilet soap bar is 5%"
+  },
+  {
+    "question": "Why did the tax on coal go up?",
+    "file": "gst-2.0-faq-sep-2025.pdf",
+    "phrase": "Compensation Cess of Rs 400/ton"
+  },
+  {
+    "question": "Why is the 40 percent slab called special and which goods does it cover?",
+    "file": "gst-2.0-faq-sep-2025.pdf",
+    "phrase": "The special rate is applicable only on few select goods"
+  },
+  {
+    "question": "Has GST on cycles been reduced?",
+    "file": "gst-2.0-faq-sep-2025.pdf",
+    "phrase": "reduced to 5% on bicycles and its parts from 12%"
+  },
+  {
+    "question": "Is health insurance still taxed under GST?",
+    "file": "gst-2.0-press-release-sep-2025.pdf",
+    "phrase": "Exemption of GST on all individual health insurance policies"
+  },
+  {
+    "question": "Did GST on cement come down?",
+    "file": "gst-2.0-press-release-sep-2025.pdf",
+    "phrase": "Reduction of GST from 28% to 18% on Cement"
+  },
+  {
+    "question": "What is the new rate on air conditioners and televisions?",
+    "file": "gst-2.0-press-release-sep-2025.pdf",
+    "phrase": "28% to 18% on Air-conditioning machines"
+  },
+  {
+    "question": "When will the GST appeals tribunal start hearing cases?",
+    "file": "gst-2.0-press-release-sep-2025.pdf",
+    "phrase": "will be made operational for accepting appeals"
+  },
+  {
+    "question": "How do provisional refunds work when input tax is higher than output tax?",
+    "file": "gst-2.0-press-release-sep-2025.pdf",
+    "phrase": "90% provisional refunds",
+    "also": [
+      {
+        "file": "gst-57th-council-press-release-oct-2026.pdf",
+        "phrase": "inverted duty structure, 90% of the amount claimed will be sanctioned on provisional basis"
+      }
+    ]
+  },
+  {
+    "question": "What is the turnover limit for the composition scheme?",
+    "file": "gst-concept-and-status-apr-2019.pdf",
+    "phrase": "annual turnover up to Rs. 1.5 crore"
+  },
+  {
+    "question": "Up to what turnover is a shop selling goods exempt from GST registration?",
+    "file": "gst-concept-and-status-apr-2019.pdf",
+    "phrase": "Rs. 40 lakhs and Rs. 20 lakhs"
+  },
+  {
+    "question": "Do I have to pay the GST myself when I buy from an unregistered supplier?",
+    "file": "gst-concept-and-status-apr-2019.pdf",
+    "phrase": "reverse charge mechanism on receipt of supplies from unregistered suppliers"
+  },
+  {
+    "question": "Was the penalty for filing GSTR-3B late ever waived?",
+    "file": "gst-57th-council-press-release-oct-2026.pdf",
+    "phrase": "recommended waiver of late fee"
+  },
+  {
+    "question": "When did tax deduction and collection at source start under GST?",
+    "file": "gst-concept-and-status-apr-2019.pdf",
+    "phrase": "TDS/TCS provisions shall be implemented from 01.10.2018"
+  },
+  {
+    "question": "What has the government done for small businesses facing GST problems?",
+    "file": "gst-concept-and-status-apr-2019.pdf",
+    "phrase": "Group of Ministers has been constituted to look into the issues being faced by MSMEs",
+    "also": [
+      {
+        "file": "gst-57th-council-press-release-oct-2026.pdf",
+        "phrase": "Extending relief for small taxpayers on late fees"
+      }
+    ]
+  },
+  {
+    "question": "Is GST charged on Isabgol seeds?",
+    "file": "gst-57th-council-press-release-oct-2026.pdf",
+    "phrase": "Psyllium seeds (Isobgul/ Isabgol) by prescribing NIL rate"
+  },
+  {
+    "question": "Can GST officers still arrest a shopkeeper?",
+    "file": "gst-57th-council-press-release-oct-2026.pdf",
+    "phrase": "removal of arrest provisions under GST",
+    "also": [
+      {
+        "file": "gst-57th-council-faq-oct-2026.pdf",
+        "phrase": "Can someone be arrested under GST after the proposed amendment? No."
+      },
+      {
+        "file": "gst-57th-council-press-release-oct-2026.pdf",
+        "phrase": "complete withdrawal"
+      }
+    ]
+  },
+  {
+    "question": "Above what amount can a GST offence be prosecuted now?",
+    "file": "gst-57th-council-press-release-oct-2026.pdf",
+    "phrase": "raising prosecution threshold from ₹1 crore to ₹5 crore",
+    "also": [
+      {
+        "file": "gst-57th-council-press-release-oct-2026.pdf",
+        "phrase": "threshold for prosecution to be raised from ₹1 crore to ₹5 crore"
+      }
+    ]
+  },
+  {
+    "question": "How much will the general penalty under GST be?",
+    "file": "gst-57th-council-press-release-oct-2026.pdf",
+    "phrase": "reduction in general penalty from ₹25,000 to ₹10,000",
+    "also": [
+      {
+        "file": "gst-57th-council-press-release-oct-2026.pdf",
+        "phrase": "reducing the maximum general penalty under section 125"
+      }
+    ]
+  },
+  {
+    "question": "What GST rate applies to taxi rides in electric cars?",
+    "file": "gst-57th-council-press-release-oct-2026.pdf",
+    "phrase": "option to pay GST at the rate of 5%, with restricted input tax credit"
+  },
+  {
+    "question": "Do buyers of plastic scrap have to deduct tax at source?",
+    "file": "gst-57th-council-faq-oct-2026.pdf",
+    "phrase": "Tax Deducted at Source (TDS) at the rate of 2%",
+    "also": [
+      {
+        "file": "gst-57th-council-faq-oct-2026.pdf",
+        "phrase": "When is TDS at 2% applicable on waste and scrap"
+      }
+    ]
+  }
 ]

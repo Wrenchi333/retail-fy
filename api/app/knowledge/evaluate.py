@@ -3,7 +3,8 @@
     python -m app.knowledge.evaluate
 
 api/knowledge/eval_questions.json holds questions a shopkeeper might ask, each with the document and an exact phrase
-that the right passage contains. Questions are worded differently from the documents on purpose. For each method:
+that the right passage contains, plus optional "also": [{"file", "phrase"}, …] for other passages that answer it
+just as well (a press release and its FAQ often both do). Questions are worded differently from the documents on purpose. For each method:
   hit@1  share of questions whose right passage comes first
   hit@5  share whose right passage is in the top 5 (what the assistant reads)
   MRR    mean reciprocal rank: 1 for first place, 1/2 for second, …, 0 if not in the top 10
@@ -39,10 +40,10 @@ def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip().lower()
 
 
-def rank_of(hits: list[Hit], file: str, phrase: str) -> int | None:
-    """1-based rank of the first hit from `file` containing `phrase`, or None."""
-    want = _norm(phrase)
-    return next((i for i, h in enumerate(hits, start=1) if h.file == file and want in _norm(h.text)), None)
+def rank_of(hits: list[Hit], file: str, phrase: str, also: list[dict] | None = None) -> int | None:
+    """1-based rank of the first hit from `file` containing `phrase` (or matching one of `also`), or None."""
+    wants = [(file, _norm(phrase))] + [(a["file"], _norm(a["phrase"])) for a in also or []]
+    return next((i for i, h in enumerate(hits, start=1) if any(h.file == f and w in _norm(h.text) for f, w in wants)), None)
 
 
 def evaluate(db: Session, provider: LLMProvider | None, questions: list[dict]) -> list[Scores]:
@@ -52,7 +53,7 @@ def evaluate(db: Session, provider: LLMProvider | None, questions: list[dict]) -
         by_keyword = keyword_ranking(db, q["question"], TOP * 2)
         by_meaning = vector_ranking(db, vector, TOP * 2) if vector is not None else []
         for method, rankings in (("keyword", [by_keyword]), ("meaning", [by_meaning]), ("hybrid", [by_keyword, by_meaning])):
-            runs[method].append(rank_of(hits_for(db, rrf(rankings), TOP), q["file"], q["phrase"]))
+            runs[method].append(rank_of(hits_for(db, rrf(rankings), TOP), q["file"], q["phrase"], q.get("also")))
     out = []
     for method, ranks in runs.items():
         if method != "keyword" and provider is None:

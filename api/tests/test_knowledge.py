@@ -68,7 +68,7 @@ def library(tmp_path, monkeypatch):
         {"file": "b.pdf", "title": "GST Concept & Status", "publisher": "CBIC", "published": "2019-04-01", "url": "https://example.gov.in/b.pdf"},
     ]
     (tmp_path / "sources.json").write_text(json.dumps(sources), encoding="utf-8")
-    monkeypatch.setattr(ingest_mod, "_pages", lambda path: pages[path.name])
+    monkeypatch.setattr(ingest_mod, "_pages", lambda path, tables=False: pages[path.name])
     return tmp_path
 
 
@@ -231,6 +231,7 @@ def test_evaluation_scores_each_method(db, library):
     assert set(results) == {"keyword", "meaning", "hybrid"}
     assert results["hybrid"].hit5 == 100.0 and results["hybrid"].misses == []
     assert rank_of(search(db, "toilet soap", None), "a.pdf", "TOILET  soap bar") == 1  # case and spacing ignored
+    assert rank_of(search(db, "toilet soap", None), "x.pdf", "nothing", [{"file": "a.pdf", "phrase": "soap bar"}]) == 1
 
 
 # ---- Gemini embeddings: the per-minute free-tier limit -----------------------------------------------------------
@@ -264,3 +265,47 @@ def test_query_embedding_does_not_wait(monkeypatch):
     provider = GeminiProvider("key", "m", client=SimpleNamespace(models=SimpleNamespace(embed_content=embed_content)))
     with pytest.raises(LLMError):
         provider.embed(["question"], "query")
+
+
+# ---- per-document settings: exclusions and table layouts --------------------------------------------------------
+
+def test_exclusions_reprocess_the_document_and_reuse_unchanged_embeddings(db, library):
+    provider = WordVectors()
+    ingest(db, provider, library, no_wait_pacer())
+    sources = json.loads((library / "sources.json").read_text(encoding="utf-8"))
+    sources[0]["exclude"], sources[0]["exclude_reason"] = ["toilet soap"], "superseded"
+    (library / "sources.json").write_text(json.dumps(sources), encoding="utf-8")
+
+    calls = provider.calls
+    report = ingest(db, provider, library, no_wait_pacer())
+    assert report == ["a.pdf: 1 passages (1 left out: superseded)", "b.pdf: unchanged, skipped"]
+    assert provider.calls == calls  # the remaining passage kept its stored embedding: no AI request
+    assert not any("toilet soap" in c for c in db.scalars(select(KnowledgeChunk.content)))
+
+
+def test_table_pages_are_read_row_by_row():
+    class Table:
+        bbox = (0, 100, 600, 800)
+
+        def extract(self):
+            return [["S. No.", "Question", "Answer"], ["1.", "How can I\nregister?", "Online on the\nGST portal."], [None, None, None]]
+
+    class Page:
+        def find_tables(self):
+            return [Table()]
+
+        def outside_bbox(self, bbox):
+            return SimpleNamespace(extract_text=lambda: "FAQ on GST registration")
+
+        def extract_text(self):
+            return "1. How can I You can register? apply online"  # what reading straight across gives
+
+    assert ingest_mod._page_text(Page(), tables=True) == "FAQ on GST registration\n1. How can I register? Online on the GST portal."
+    assert ingest_mod._page_text(Page(), tables=False) == "1. How can I You can register? apply online"
+
+
+def test_nul_characters_and_pib_footers_are_removed():
+    page = "1. Isabgol seeds will attract NIL rate of GST from now on, irrespective of form, as recommended.\n" * 4
+    page += "(Release ID: 2320934)Visitor Counter : 21879 Read this release in: Kannada , \x00Hindi\n"
+    text = " ".join(p.text for p in split_pages([page]))
+    assert "\x00" not in text and "Visitor Counter" not in text and "Isabgol" in text

@@ -3,14 +3,19 @@
     python -m app.knowledge.ingest            # extract, split, embed and store everything in api/knowledge/
     python -m app.knowledge.ingest --no-embed # store passages only (keyword search works, meaning search doesn't)
 
-api/knowledge/sources.json lists each PDF with its title, publisher, date and source URL. Re-running is safe:
-an unchanged file that is already fully stored is skipped, a changed one is replaced, and documents removed from
-the list are deleted. Without an AI key, passages are stored without embeddings and search uses keywords only.
+api/knowledge/sources.json lists each PDF with its title, publisher, date and source URL, and optionally:
+  "tables": true     the PDF is laid out as a table (e.g. Question | Answer): read it cell by cell, row by row,
+                     instead of straight across the page, which would mix the columns' words together
+  "exclude": [...]   regular expressions; passages matching any are left out (e.g. superseded rules in an older
+                     document), with "exclude_reason" saying why
+Re-running is safe: a document whose file and settings are unchanged and fully stored is skipped, a changed one is
+replaced, and documents removed from the list are deleted. Without an AI key, passages are stored without embeddings and search uses keywords only.
 """
 
 import hashlib
 import json
 import logging
+import re
 import sys
 import time
 from datetime import date
@@ -58,10 +63,26 @@ def _embed(provider: LLMProvider, texts: list[str], pacer: Pacer) -> list[list[f
     return vectors
 
 
-def _pages(pdf_path: Path) -> list[str]:
+def _page_text(page, tables: bool) -> str:
+    found = page.find_tables() if tables else []
+    if not found:
+        return page.extract_text() or ""
+    outside = page
+    for table in found:
+        outside = outside.outside_bbox(table.bbox)  # headings and notes around the tables
+    rows = []
+    for table in found:
+        for row in table.extract():
+            cells = [" ".join((c or "").split()) for c in row]
+            if any(cells) and "Question" not in cells:  # skip empty and header rows
+                rows.append(" ".join(c for c in cells if c))
+    return "\n".join([outside.extract_text() or "", *rows])
+
+
+def _pages(pdf_path: Path, tables: bool = False) -> list[str]:
     logging.getLogger("pdfminer").setLevel(logging.ERROR)  # font warnings from government PDFs are harmless
     with pdfplumber.open(pdf_path) as pdf:
-        return [page.extract_text() or "" for page in pdf.pages]
+        return [_page_text(page, tables) for page in pdf.pages]
 
 
 def _is_complete(db: Session, doc: KnowledgeDocument, embed: bool) -> bool:
@@ -79,16 +100,27 @@ def ingest(db: Session, provider: LLMProvider | None, directory: Path = KNOWLEDG
     report = []
     for src in sources:
         path = directory / src["file"]
-        sha = hashlib.sha256(path.read_bytes()).hexdigest()
+        exclude = src.get("exclude", [])
+        settings = {k: src[k] for k in ("tables", "exclude") if src.get(k)}
+        # file + settings, so changing either re-runs it (a document without settings keeps its file-only fingerprint)
+        sha = hashlib.sha256(path.read_bytes() + (json.dumps(settings, sort_keys=True).encode() if settings else b"")).hexdigest()
         doc = db.scalar(select(KnowledgeDocument).where(KnowledgeDocument.file == src["file"]))
         if doc and doc.sha256 == sha and _is_complete(db, doc, embed):
             report.append(f"{src['file']}: unchanged, skipped")
             continue
+        reuse: dict[str, list[float]] = {}  # passage text -> stored embedding, so unchanged passages cost no AI request
         if doc:
+            reuse = {c.content: c.embedding for c in doc.chunks if c.embedding is not None}
             db.delete(doc)
             db.flush()
-        passages = split_pages(_pages(path))
-        vectors = _embed(provider, [p.text for p in passages], pacer) if embed else [None] * len(passages)
+        passages = split_pages(_pages(path, src.get("tables", False)))
+        kept = [p for p in passages if not any(re.search(rx, p.text, re.IGNORECASE) for rx in exclude)]
+        left_out, passages = len(passages) - len(kept), kept
+        vectors: list[list[float] | None] = [reuse.get(p.text) for p in passages] if embed else [None] * len(passages)
+        missing = [i for i, v in enumerate(vectors) if v is None]
+        if embed and missing:
+            for i, v in zip(missing, _embed(provider, [passages[i].text for i in missing], pacer), strict=True):
+                vectors[i] = v
         doc = KnowledgeDocument(
             file=src["file"], title=src["title"], publisher=src["publisher"],
             published=date.fromisoformat(src["published"]), url=src["url"], sha256=sha,
@@ -98,7 +130,11 @@ def ingest(db: Session, provider: LLMProvider | None, directory: Path = KNOWLEDG
         ]
         db.add(doc)
         db.commit()  # keep finished documents if a later one fails (e.g. the AI quota runs out)
-        report.append(f"{src['file']}: {len(passages)} passages" + ("" if embed else " (no embeddings: keyword search only)"))
+        report.append(
+            f"{src['file']}: {len(passages)} passages"
+            + (f" ({left_out} left out: {src.get('exclude_reason', 'excluded')})" if left_out else "")
+            + ("" if embed else " (no embeddings: keyword search only)")
+        )
     gone = db.execute(delete(KnowledgeDocument).where(KnowledgeDocument.file.not_in([s["file"] for s in sources]))).rowcount
     if gone:
         report.append(f"removed {gone} document(s) no longer in sources.json")
