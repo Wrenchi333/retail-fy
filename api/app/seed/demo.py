@@ -18,6 +18,7 @@ from decimal import Decimal
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from app.core.dates import FESTIVALS as CORE_FESTIVALS
 from app.core.india import gstin_check_char
 from app.core.security import hash_password
 from app.db import new_session
@@ -103,12 +104,8 @@ MONTHLY_EXPENSES = [
     ("Packaging", "Shree Plastics", make_gstin("27", "BXZPS4417Q"), D("1450.00"), D(18), 10),
 ]
 
-# Festival weeks get a sales bump (Ganesh Chaturthi, Navratri/Dussehra, Diwali 2026).
-FESTIVALS = [
-    (date(2026, 9, 14), date(2026, 9, 24), 1.25),
-    (date(2026, 10, 11), date(2026, 10, 20), 1.2),
-    (date(2026, 11, 2), date(2026, 11, 11), 1.45),
-]
+# Festival weeks get a sales bump: Ganesh Chaturthi ×1.25, Navratri/Dussehra ×1.2, Diwali ×1.45.
+FESTIVALS = [(start, end, bump) for (start, end, _), bump in zip(CORE_FESTIVALS, (1.25, 1.2, 1.45), strict=True)]
 
 
 def demand_multiplier(day: date) -> float:

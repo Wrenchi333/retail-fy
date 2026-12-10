@@ -105,6 +105,17 @@ export type Dashboard = {
   overdue_count: number;
 };
 
+/** GET /api/analytics/forecast — expected units per product for the next 7 days (api/app/services/forecast.py). */
+export type Forecast = {
+  today: string;
+  days: string[];
+  history_start: string | null;
+  /** Error of 7-day totals on the last 28 days, in %: the model vs two simple baselines. */
+  accuracy: { holdout_days: number; wape_model: number; wape_last_week: number; wape_average: number } | null;
+  products: { product_id: string; name: string; unit: string; daily: number[]; next_7: number; last_7: number }[];
+  message: string | null;
+};
+
 export const KIND_LABEL: Record<Kind, string> = { sale: "Sale", purchase: "Purchase", expense: "Expense" };
 export const PARTY_LABEL: Record<Kind, string> = { sale: "Customer", purchase: "Supplier", expense: "Paid to" };
 

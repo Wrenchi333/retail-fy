@@ -13,6 +13,7 @@ Read in this order to understand the app in about an hour:
 5. **Bill scanning:** `api/app/extraction/pipeline.py` (job flow) → `llm/gemini.py` (prompt) →
    `extraction/normalize.py` (checks that turn the AI's answer into a draft for review).
 6. **Assistant:** `api/app/chat/` (tools the AI may call) and `web/src/app/(app)/assistant/Assistant.tsx`.
+7. **Sales forecast (ML):** `api/app/services/forecast.py` and `web/src/components/ForecastCard.tsx`; see below.
 
 The tests in `api/tests/` and `web/src/lib/*.test.ts` are short worked examples of each rule.
 
@@ -62,7 +63,7 @@ retail-fy/
 │   │   ├── schemas/            Pydantic v2 request/response models
 │   │   ├── api/                deps.py (current user/shop) + routes/*.py
 │   │   ├── core/               security (argon2, JWT cookies), india (states, GSTIN), money
-│   │   ├── services/           gst_math, gst_rates, invoices, products, analytics
+│   │   ├── services/           gst_math, gst_rates, invoices, products, analytics, forecast (ML)
 │   │   ├── extraction/         file detection, preprocessing, Gemini schema, normalisation, OCR, job pipeline
 │   │   ├── chat/               assistant tools (shop-scoped), system prompt, streaming service
 │   │   ├── llm/                LLMProvider interface + GeminiProvider (extraction + chat with tool loop)
@@ -102,6 +103,23 @@ Every table except `gst_rates` (shared reference data) has `shop_id → shops.id
 
 Expenses are `invoices` rows with `kind = 'expense'` and an `expense_category`, so P&L, GST input credit and
 search work the same for all three kinds.
+
+## Sales forecast (machine learning)
+
+`GET /api/analytics/forecast` predicts how many units of each product will sell on each of the next 7 days.
+
+- **Data:** one row per product per day with the units sold (0 if none), from the shop's sale bills only.
+- **Features** use only sales at least 7 days old, so a 7-day forecast never needs a value that doesn't exist yet:
+  weekday, festival week (`core/dates.py`), units sold 7 and 14 days earlier, and the daily average over days 7–13
+  and 7–34 before.
+- **Model:** scikit-learn `HistGradientBoostingRegressor` with Poisson loss (sales are counts, never negative), one
+  model for all products, kept small (≤ 15 leaves, minimum leaf size growing with the data) so it doesn't learn noise.
+- **Evaluation:** the last 28 days are held out; the model is trained on the rest, forecasts those days, and its
+  error on 7-day totals per product (WAPE = total absolute error ÷ units sold) is compared with "same weekday last
+  week" and "28-day average". On the demo shop (as of 5 Dec 2026): model 21.6%, 28-day average 22.6%, last week
+  31.3%. Single products on single days are mostly random, so weekly totals are the fair measure.
+- **Needs** at least 69 days of sales history; otherwise the endpoint returns a message instead of a forecast.
+- The festival calendar covers 2026; add each new year's dates in `core/dates.py`.
 
 ### Shop isolation
 1. Every request resolves the signed-in user from the JWT cookie and stores `shop_id` on the DB session.

@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 
 import { useSession } from "@/components/AppShell";
 import { ChartLegend, PLChart } from "@/components/charts/PLChart";
+import { ForecastCard } from "@/components/ForecastCard";
 import { KindBadge, PaymentBadge } from "@/components/invoice/badges";
 import { Stat } from "@/components/Stat";
 import { Alert } from "@/components/ui";
@@ -226,6 +227,8 @@ export default function DashboardPage() {
               </ul>
             </section>
           </div>
+
+          {!empty && <ForecastCard />}
         </>
       )}
     </>

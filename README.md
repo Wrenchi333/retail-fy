@@ -6,6 +6,9 @@ Sales, profit and GST for small Indian retailers â€” kirana and general stores â
   review and save.
 - **Profit & loss** by day, week, month and Indian financial year, with product margins, CSV/Excel export and a
   dashboard that leads with the month's result.
+- **Sales forecast** (machine learning): expected units per product for the next 7 days on the dashboard, from
+  gradient-boosted trees trained on the shop's own sales, weekdays and festival weeks, with its measured error shown
+  beside two simple baselines.
 - **GST** calculator and a GST 2.0 rate table for ~100 common retail items.
 - **Assistant** for GST, profit, stock and loans that answers from the shop's own numbers, in English, Hindi or
   Hinglish.
@@ -57,7 +60,7 @@ API (reading `.env`) and the web app in their own windows, waits until the app a
 ```powershell
 cd api
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install "sqlalchemy>=2.0.36,<2.1" "fastapi>=0.115,<1" uvicorn alembic "pydantic>=2.9,<3" "pydantic-settings>=2.7" email-validator pyjwt argon2-cffi python-multipart openpyxl pillow pillow-heif pdfplumber pytesseract python-docx xlrd google-genai boto3 pytest httpx pg8000 pgserver
+.\.venv\Scripts\python.exe -m pip install "sqlalchemy>=2.0.36,<2.1" "fastapi>=0.115,<1" uvicorn alembic "pydantic>=2.9,<3" "pydantic-settings>=2.7" email-validator pyjwt argon2-cffi python-multipart openpyxl pillow pillow-heif pdfplumber pytesseract python-docx xlrd google-genai boto3 scikit-learn pytest httpx pg8000 pgserver
 .\.venv\Scripts\python.exe scripts\local_db.py start          # Postgres on 127.0.0.1:5433
 $env:DATABASE_URL = "postgresql+pg8000://retailfy:retailfy@localhost:5433/retailfy"
 .\.venv\Scripts\alembic.exe upgrade head

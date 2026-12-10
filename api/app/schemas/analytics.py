@@ -63,3 +63,28 @@ class DashboardOut(BaseModel):
     latest_invoices: list[InvoiceSummary]
     unpaid_count: int
     overdue_count: int
+
+
+class ForecastProductOut(BaseModel):
+    product_id: uuid.UUID
+    name: str
+    unit: str
+    daily: list[float]
+    next_7: float
+    last_7: float
+
+
+class ForecastAccuracyOut(BaseModel):
+    holdout_days: int
+    wape_model: float
+    wape_last_week: float
+    wape_average: float
+
+
+class ForecastOut(BaseModel):
+    today: dt.date
+    days: list[dt.date]
+    history_start: dt.date | None
+    accuracy: ForecastAccuracyOut | None
+    products: list[ForecastProductOut]
+    message: str | None

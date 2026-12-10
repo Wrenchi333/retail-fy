@@ -12,9 +12,10 @@ from sqlalchemy import func, select
 from app.api.deps import CurrentCtx
 from app.core.dates import today_ist
 from app.models import Invoice
-from app.schemas.analytics import BucketOut, DashboardOut, FiguresOut, PLOut, ProductsOut, ProductStatOut
+from app.schemas.analytics import BucketOut, DashboardOut, FiguresOut, ForecastOut, PLOut, ProductsOut, ProductStatOut
 from app.schemas.invoice import InvoiceSummary
 from app.services import analytics as svc
+from app.services.forecast import sales_forecast
 from app.services.invoices import is_overdue
 
 router = APIRouter(prefix="/api", tags=["analytics"])
@@ -53,6 +54,12 @@ def products(
         raise HTTPException(422, "'from' must be on or before 'to'")
     stats = svc.product_performance(ctx.db, ctx.shop_id, start, end)
     return ProductsOut(start=start, end=end, products=[_product_out(p) for p in stats])
+
+
+@router.get("/analytics/forecast", response_model=ForecastOut)
+def forecast(ctx: CurrentCtx) -> ForecastOut:
+    """Expected units per product for the next 7 days, with the model's error on the last 28 days."""
+    return ForecastOut.model_validate(asdict(sales_forecast(ctx.db, ctx.shop_id)))
 
 
 @router.get("/dashboard", response_model=DashboardOut)
