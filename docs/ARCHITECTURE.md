@@ -14,6 +14,8 @@ Read in this order to understand the app in about an hour:
    `extraction/normalize.py` (checks that turn the AI's answer into a draft for review).
 6. **Assistant:** `api/app/chat/` (tools the AI may call) and `web/src/app/(app)/assistant/Assistant.tsx`.
 7. **Sales forecast (ML):** `api/app/services/forecast.py` and `web/src/components/ForecastCard.tsx`; see below.
+8. **GST document search (RAG):** `api/app/knowledge/` (chunking, ingest, search, evaluate) and the assistant tool
+   `search_gst_documents` in `api/app/chat/tools.py`; see below.
 
 The tests in `api/tests/` and `web/src/lib/*.test.ts` are short worked examples of each rule.
 
@@ -66,6 +68,7 @@ retail-fy/
 │   │   ├── services/           gst_math, gst_rates, invoices, products, analytics, forecast (ML)
 │   │   ├── extraction/         file detection, preprocessing, Gemini schema, normalisation, OCR, job pipeline
 │   │   ├── chat/               assistant tools (shop-scoped), system prompt, streaming service
+│   │   ├── knowledge/          RAG over official GST documents: chunking, ingest, search, evaluate
 │   │   ├── llm/                LLMProvider interface + GeminiProvider (extraction + chat with tool loop)
 │   │   ├── storage/            Storage interface: LocalStorage, S3Storage
 │   │   └── seed/               demo kirana data, GST rate table (P2)
@@ -120,6 +123,50 @@ search work the same for all three kinds.
   31.3%. Single products on single days are mostly random, so weekly totals are the fair measure.
 - **Needs** at least 69 days of sales history; otherwise the endpoint returns a message instead of a forecast.
 - The festival calendar covers 2026; add each new year's dates in `core/dates.py`.
+
+## GST document search (RAG)
+
+The assistant answers GST rule questions from official documents instead of the model's memory, and cites them.
+
+| Document (`api/knowledge/`, listed in `sources.json`) | Publisher | Date |
+|---|---|---|
+| FAQs on the decisions of the 56th GST Council (GST 2.0) | GST Council / PIB | 3 Sep 2025 |
+| Recommendations of the 56th GST Council, with rate changes | GST Council / PIB | 3 Sep 2025 |
+| GST Concept & Status | CBIC | 1 Apr 2019 |
+
+A 2017 CBIC composition FAQ was considered and left out: it gives the old ₹75 lakh limit (₹1.5 crore since 2019).
+
+**Pipeline**
+
+1. **Ingest** (`python -m app.knowledge.ingest`): extract each PDF's text (pdfplumber), drop browser print headers and
+   footers, split where a numbered question or section starts, and pack into passages of ≤ 1,200 characters (353 in
+   all). Each passage is embedded with Gemini `gemini-embedding-001` (task type RETRIEVAL_DOCUMENT, 768 numbers,
+   scaled to unit length) and stored in `knowledge_chunks` with its page. Re-runs skip unchanged files (SHA-256). The
+   free tier embeds 100 passages a minute, so loading paces itself (about 4 minutes the first time).
+2. **Retrieve** (`search_gst_documents` tool): embed the question (task type RETRIEVAL_QUERY) and rank all passages by
+   cosine similarity, exactly, in numpy (well under a millisecond at this size; pgvector with an HNSW index is the
+   step up past ~50,000 passages). Passages below a similarity of 0.62 are dropped, so a question the documents don't
+   cover gets no passages rather than loosely related ones. Without embeddings (no AI key, rate limit), Postgres
+   full-text search ranks by keywords instead.
+3. **Generate**: the model answers from the top 5 passages, cites each fact as (document, month year, page), follows
+   the newest source when two disagree, and says plainly when the documents don't cover a question, putting anything
+   else under "General guidance (not from the documents)".
+
+**Evaluation** (`python -m app.knowledge.evaluate`, 24 questions in `knowledge/eval_questions.json`, worded
+differently from the documents on purpose; one embedding request per run):
+
+| Method | Right passage first (hit@1) | In top 5 (hit@5) | MRR |
+|---|---|---|---|
+| Keyword (Postgres full-text) | 12.5% | 58.3% | 0.27 |
+| **Meaning (embeddings) — used** | **75.0%** | **91.7%** | **0.807** |
+| Hybrid (reciprocal rank fusion) | 50.0% | 83.3% | 0.624 |
+
+Hybrid search was tried first and scored below meaning search alone; any keyword weight from 0.1 to 1 lowered the
+score, so keywords are only the fallback. Caveat: reworded questions favour meaning search; exact form codes such as
+"CMP-08" are where keywords would help most. The 0.62 threshold comes from the same data: every evaluation question's
+best passage scores ≥ 0.647, while off-topic questions (loans, UPI, income tax) score 0.51–0.58. Near-topic questions
+the documents don't answer (registration fee, GSTR-9 due dates) score 0.67–0.71, so for those the instructions, not
+the threshold, make the assistant say the documents don't cover it.
 
 ### Shop isolation
 1. Every request resolves the signed-in user from the JWT cookie and stores `shop_id` on the DB session.

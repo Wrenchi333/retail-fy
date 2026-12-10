@@ -23,6 +23,7 @@ def get_provider() -> LLMProvider | None:
             model=s.gemini_model,
             fallbacks=s.gemini_fallback_models,
             thinking_level=s.gemini_thinking_level,
+            embed_model=s.gemini_embed_model,
         )
     if name == "none":
         return None

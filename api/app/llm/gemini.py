@@ -1,10 +1,12 @@
 """Google Gemini via the official google-genai SDK."""
 
 import logging
+import re
 import time
 from collections.abc import Iterator
-from typing import Any
+from typing import Any, Literal
 
+import numpy as np
 from google import genai
 from google.genai import errors, types
 from pydantic import ValidationError
@@ -51,11 +53,13 @@ class GeminiProvider:
         retries: int = 2,
         fallbacks: list[str] | None = None,
         thinking_level: str | None = None,
+        embed_model: str = "gemini-embedding-001",
     ):
         self.model = model
         self.models = [model, *[m for m in (fallbacks or []) if m != model]]
         self.retries = retries
         self.thinking_level = thinking_level or None
+        self.embed_model = embed_model
         self._no_thinking: set[str] = set()
         self.last_model: str | None = None
         self.client = client or genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=90_000))
@@ -181,6 +185,44 @@ class GeminiProvider:
                     delay *= 2
                     continue
                 raise LLMError("Couldn't reach the AI service. Check the internet connection.") from e
+
+    # ---- embeddings (GST document search) ----------------------------------------------------------------------
+
+    EMBED_DIMENSIONS = 768
+    EMBED_BATCH = 100
+
+    def embed(self, texts: list[str], task: Literal["document", "query"]) -> list[list[float]]:
+        """Unit-length vectors (768 numbers). Gemini embeds stored passages and questions differently, hence `task`."""
+        config = types.EmbedContentConfig(
+            task_type="RETRIEVAL_DOCUMENT" if task == "document" else "RETRIEVAL_QUERY",
+            output_dimensionality=self.EMBED_DIMENSIONS,
+        )
+        vectors: list[list[float]] = []
+        for i in range(0, len(texts), self.EMBED_BATCH):
+            result = self._embed_batch(texts[i : i + self.EMBED_BATCH], config, wait=task == "document")
+            for e in result.embeddings:
+                v = np.asarray(e.values, dtype=np.float32)
+                vectors.append((v / (np.linalg.norm(v) or 1.0)).tolist())  # shortened vectors aren't unit length
+        return vectors
+
+    def _embed_batch(self, batch: list[str], config: Any, wait: bool) -> Any:
+        """One embedding request. Loading documents (wait=True) waits out the free tier's per-minute limit, as the
+        error suggests ("retry in 4s"); a chat question doesn't wait: its search falls back to keywords instead."""
+        for attempt in range(4):
+            try:
+                return self.client.models.embed_content(model=self.embed_model, contents=batch, config=config)
+            except errors.ClientError as e:
+                message = str(getattr(e, "message", "") or e)
+                if wait and e.code == 429 and "per minute" in message.lower() and attempt < 3:
+                    hint = re.search(r"retry in ([\d.]+)s", message)
+                    delay = min(65.0, float(hint.group(1)) + 1.0) if hint else 61.0
+                    log.info("Embedding rate limit reached; retrying in %.0f s", delay)
+                    time.sleep(delay)
+                    continue
+                raise self._classify(e, self.embed_model) from e
+            except Exception as e:  # network errors, timeouts
+                raise self._classify(e, self.embed_model) from e
+        raise LLMError("The AI embedding service kept refusing requests. Try again in a few minutes.")
 
     # ---- chat with function calling -----------------------------------------------------------------------
 

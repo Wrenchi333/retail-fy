@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     gemini_fallback_models: Annotated[list[str], NoDecode] = []
     # Reasoning effort for invoice reading: low is fast and accurate enough; empty = the model's default.
     gemini_thinking_level: str | None = "low"
+    # Embedding model for the GST document search (RAG); vectors are cut to 768 numbers.
+    gemini_embed_model: str = "gemini-embedding-001"
     # Tesseract OCR fallback: path to the binary if it isn't on PATH; OCR photos first and send text (cheaper).
     tesseract_cmd: str | None = None
     ocr_first: bool = False

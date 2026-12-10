@@ -62,6 +62,10 @@ class LLMProvider(Protocol):
 
     def extract_invoice(self, doc: PreparedDoc, shop: ShopContext) -> ExtractedInvoice: ...
 
+    def embed(self, texts: list[str], task: Literal["document", "query"]) -> list[list[float]]:
+        """Unit-length vectors for the GST document search: 'document' for stored passages, 'query' for questions."""
+        ...
+
     def chat_stream(
         self, history: list[ChatTurn], system: str, tools: list[ToolSpec], execute: ToolExecutor, max_rounds: int = 4
     ) -> Iterator[ChatEvent]:

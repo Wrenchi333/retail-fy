@@ -19,6 +19,7 @@ export const TOOL_LABELS: Record<string, string> = {
   find_invoices: "Invoices",
   gst_rate_lookup: "GST rate table",
   gst_due_summary: "GST summary",
+  search_gst_documents: "GST documents",
 };
 
 export type StreamEvent =

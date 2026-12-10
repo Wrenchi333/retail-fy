@@ -13,6 +13,8 @@ from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.core.dates import add_months, month_start, today_ist
+from app.knowledge import search as knowledge
+from app.llm import get_provider
 from app.llm.base import ToolSpec
 from app.models import GstRate, Invoice
 from app.services import analytics
@@ -192,6 +194,25 @@ def gst_rate_lookup(db: Session, shop_id: uuid.UUID, today: dt.date, query: str 
     }
 
 
+def search_gst_documents(db: Session, shop_id: uuid.UUID, today: dt.date, query: str = "") -> dict:
+    """Retrieval step of the RAG pipeline: the passages of the official GST documents that best match the question."""
+    query = (query or "").strip()[:300]
+    if not query:
+        raise ValueError("query is required (the GST question, in English)")
+    hits = knowledge.search(db, query, get_provider(), limit=5)
+    if not hits:
+        return {"passages": [], "note": "Nothing about this in the official GST documents loaded in the app."}
+    return {
+        "passages": [
+            {"source": f"{h.title}, {h.publisher}, {h.published:%d %b %Y}, page {h.page}", "published": h.published.isoformat(), "url": h.url, "text": h.text}
+            for h in hits
+        ],
+        "note": "Use only facts these passages state, citing each one's source. If they don't state the answer, say the "
+        "official documents in the app don't cover it, then give any general guidance under the words 'General guidance "
+        "(not from the documents):'. If sources disagree, the newest one applies.",
+    }
+
+
 def gst_due_summary(db: Session, shop_id: uuid.UUID, today: dt.date, month: str | None = None) -> dict:
     start, end, label = _month(month, today)
     f = analytics.totals_between(db, shop_id, start, end)
@@ -284,6 +305,13 @@ TOOLS: list[ToolSpec] = [
         "B2B vs B2C sales count and the usual GSTR-1 / GSTR-3B due dates.",
         {"type": "object", "properties": {"month": _MONTH}},
     ),
+    ToolSpec(
+        "search_gst_documents",
+        "Search official GST documents (GST Council and CBIC: GST 2.0 rate changes and FAQs from Sep 2025, CBIC 'GST "
+        "Concept & Status' from Apr 2019) for rules, rates, schemes, returns, deadlines and definitions. Returns passages "
+        "with their source, date and page. Write the query in English.",
+        {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]},
+    ),
 ]
 
 _FUNCS = {
@@ -293,6 +321,7 @@ _FUNCS = {
     "find_invoices": find_invoices,
     "gst_rate_lookup": gst_rate_lookup,
     "gst_due_summary": gst_due_summary,
+    "search_gst_documents": search_gst_documents,
 }
 _ALLOWED_ARGS = {t.name: set(t.parameters.get("properties", {})) for t in TOOLS}
 
@@ -303,6 +332,7 @@ LABELS = {
     "find_invoices": "Searching your invoices",
     "gst_rate_lookup": "Looking up the GST rate",
     "gst_due_summary": "Adding up your GST",
+    "search_gst_documents": "Searching official GST documents",
 }
 
 

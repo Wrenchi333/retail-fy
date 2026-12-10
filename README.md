@@ -11,7 +11,7 @@ Sales, profit and GST for small Indian retailers — kirana and general stores �
   beside two simple baselines.
 - **GST** calculator and a GST 2.0 rate table for ~100 common retail items.
 - **Assistant** for GST, profit, stock and loans that answers from the shop's own numbers, in English, Hindi or
-  Hinglish.
+  Hinglish, and answers GST rule questions from official GST Council and CBIC documents with citations (RAG).
 - Installable as an app (PWA), dark mode, works at 360 px and up.
 
 | Part | Stack |
@@ -63,9 +63,11 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install "sqlalchemy>=2.0.36,<2.1" "fastapi>=0.115,<1" uvicorn alembic "pydantic>=2.9,<3" "pydantic-settings>=2.7" email-validator pyjwt argon2-cffi python-multipart openpyxl pillow pillow-heif pdfplumber pytesseract python-docx xlrd google-genai boto3 scikit-learn pytest httpx pg8000 pgserver
 .\.venv\Scripts\python.exe scripts\local_db.py start          # Postgres on 127.0.0.1:5433
 $env:DATABASE_URL = "postgresql+pg8000://retailfy:retailfy@localhost:5433/retailfy"
-.\.venv\Scripts\alembic.exe upgrade head
+.\.venv\Scripts\python.exe -m alembic upgrade head
 .\.venv\Scripts\python.exe -m app.seed.gst_rates
 .\.venv\Scripts\python.exe -m app.seed.demo
+$env:GEMINI_API_KEY = "your-key"                              # only needed for the next line's embeddings
+.\.venv\Scripts\python.exe -m app.knowledge.ingest           # official GST documents for the assistant (~4 min once)
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8001 --reload
 ```
 
@@ -113,6 +115,9 @@ Docker, `https://your-api.onrender.com` in production). It is read at build time
 - `python -m app.seed.gst_rates [--as-of YYYY-MM-DD] [--prune]` loads `api/app/seed/data/gst_rates.csv` (GST 2.0 from
   the 56th GST Council release; tobacco/pan masala from 1 Feb 2026). Edit the CSV and re-run to update rates without a
   deploy; row order is display order.
+- `python -m app.knowledge.ingest [--no-embed]` loads the official GST documents in `api/knowledge/` (listed in
+  `sources.json`) for the assistant's document search. Re-running skips unchanged files. Without an AI key, or with
+  `--no-embed`, passages are stored for keyword search only. `python -m app.knowledge.evaluate` measures the search.
 - **Gemini free tier** allows about 20 requests per model per day. A scanned bill uses 1; a chat answer that looks
   something up uses 2. The fallback models stretch this for a demo, but a shop using the app daily needs a billed key.
 
@@ -129,8 +134,10 @@ Docker, `https://your-api.onrender.com` in production). It is read at build time
 
 ### How the assistant works
 
-Six tools — `get_pl`, `top_products`, `product_margins`, `find_invoices`, `gst_rate_lookup`, `gst_due_summary` — run
-on a database session locked to the signed-in shop. Automatic function calling is off; the API runs the call → tool →
+Seven tools — `get_pl`, `top_products`, `product_margins`, `find_invoices`, `gst_rate_lookup`, `gst_due_summary` and
+`search_gst_documents` — run on a database session locked to the signed-in shop. `search_gst_documents` is the
+retrieval step of a RAG pipeline over official GST documents: the assistant answers rule questions from the passages
+it returns and cites them (see `docs/ARCHITECTURE.md`, "GST document search"). Automatic function calling is off; the API runs the call → tool →
 response loop itself and streams the answer as server-sent events. Chats are saved per user. Limits: 20 messages per
 shop per 10 minutes, 200 per day.
 

@@ -15,5 +15,6 @@ RUN pip install -r requirements.txt -r requirements-dev.txt
 COPY . .
 
 EXPOSE 8000
-# Migrate, (re)load the GST rate table, then serve on the platform's $PORT (Render/Railway set it).
-CMD ["sh", "-c", "alembic upgrade head && python -m app.seed.gst_rates --if-empty && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]
+# Migrate, (re)load the GST rate table, load the official GST documents for the assistant in the background (the first
+# load waits out the AI's rate limit for a few minutes; later starts skip unchanged files), then serve on $PORT.
+CMD ["sh", "-c", "alembic upgrade head && python -m app.seed.gst_rates --if-empty && { (python -m app.knowledge.ingest || echo 'GST documents not loaded; document search is unavailable') & } && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]
