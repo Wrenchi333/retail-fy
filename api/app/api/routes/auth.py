@@ -1,9 +1,9 @@
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import APIRouter, HTTPException, Request, Response, status
 from sqlalchemy import select
 
-from app.api.deps import CurrentCtx, DbSession, OwnerCtx
+from app.api.deps import CurrentCtx, DbSession, OwnerCtx, get_ctx
 from app.core.india import STATES
 from app.core.rate_limit import RateLimiter
 from app.core.security import (
@@ -83,7 +83,14 @@ def login(body: LoginIn, response: Response, db: DbSession) -> MeOut:
 
 
 @router.post("/auth/logout", response_model=Message)
-def logout(response: Response) -> Message:
+def logout(request: Request, response: Response, db: DbSession) -> Message:
+    try:
+        ctx = get_ctx(request, db)
+    except HTTPException:
+        pass  # already signed out or expired: just clear the cookie
+    else:
+        ctx.user.token_version += 1  # revokes this sign-in everywhere, so a copied cookie stops working too
+        db.commit()
     clear_session_cookie(response)
     return Message(detail="Signed out")
 

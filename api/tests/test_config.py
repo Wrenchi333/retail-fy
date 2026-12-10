@@ -15,10 +15,12 @@ def test_database_url_driver_is_added(given, expected):
     assert Settings(database_url=given).database_url == expected
 
 
-def test_production_refuses_default_jwt_secret():
-    with pytest.raises(ValueError):
-        Settings(environment="prod")
-    assert Settings(environment="prod", jwt_secret="x" * 40).environment == "prod"
+def test_production_refuses_default_jwt_secret_and_insecure_cookie():
+    with pytest.raises(ValueError, match="JWT_SECRET"):
+        Settings(environment="prod", cookie_secure=True)
+    with pytest.raises(ValueError, match="COOKIE_SECURE"):
+        Settings(environment="prod", jwt_secret="x" * 40, cookie_secure=False)
+    assert Settings(environment="prod", jwt_secret="x" * 40, cookie_secure=True).environment == "prod"
 
 
 def test_list_settings_from_comma_separated_env(monkeypatch):

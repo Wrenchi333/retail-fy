@@ -140,3 +140,12 @@ def test_states_list(client):
 
 def test_health(client):
     assert client.get("/api/health").json()["status"] == "ok"
+
+
+def test_logout_revokes_the_session_cookie(client):
+    signup(client)
+    stolen = client.cookies.get(get_settings().cookie_name)
+    assert client.post("/api/auth/logout").status_code == 200
+    client.cookies.set(get_settings().cookie_name, stolen)  # replaying the old cookie must not work
+    assert client.get("/api/auth/me").status_code == 401
+    assert client.post("/api/auth/logout").status_code == 200  # signing out again is harmless

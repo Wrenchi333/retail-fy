@@ -7,6 +7,7 @@ const PUBLIC = ["/login", "/signup"];
 /** Fast redirect for signed-out visitors. The API still checks the token on every request. */
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  if (pathname === "/privacy") return NextResponse.next(); // readable signed in or out
   const signedIn = req.cookies.has(SESSION_COOKIE);
   const isPublic = PUBLIC.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 

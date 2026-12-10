@@ -62,6 +62,11 @@ export default function LoginPage() {
           Create your shop
         </Link>
       </p>
+      <p className="mt-3 text-center text-xs text-muted">
+        <Link href="/privacy" className="underline underline-offset-4 hover:text-fg">
+          Privacy and security
+        </Link>
+      </p>
     </>
   );
 }

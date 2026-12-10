@@ -87,7 +87,7 @@ The API reads these from the environment (Docker Compose loads `.env`). Defaults
 | Variable | Default | Notes |
 |---|---|---|
 | `APP_NAME` | `Retail-FY` | Name used by the API (the web app's name is `APP_NAME` in `web/src/lib/brand.ts`). |
-| `ENVIRONMENT` | `dev` | `prod` refuses to start without a real `JWT_SECRET` and hides `/docs`. |
+| `ENVIRONMENT` | `dev` | `prod` refuses to start without a real `JWT_SECRET` and `COOKIE_SECURE=true`, and hides `/docs`. |
 | `DATABASE_URL` | local Postgres | `postgres://…` URLs from hosts are accepted and given the `psycopg` driver. |
 | `JWT_SECRET` | dev-only value | 32+ random characters in production. |
 | `JWT_EXPIRE_MINUTES` | `10080` | Sign-in lasts 7 days. |
