@@ -23,6 +23,16 @@ Sales, profit and GST for small Indian retailers — kirana and general stores �
 
 Architecture, folder layout and database schema: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+## Screenshots
+
+| Dashboard | Next 7 days forecast |
+|---|---|
+| ![Dashboard with the month's profit, sales, GST and a 6-month chart](docs/screenshots/dashboard.png) | ![Expected sales per product for the next 7 days](docs/screenshots/forecast.png) |
+| **Assistant** | **Sales & profit** |
+| ![Assistant answering GST rate and GST payable questions from the shop's data](docs/screenshots/assistant.png) | ![Profit and loss by month with CSV and Excel export](docs/screenshots/sales.png) |
+
+<p align="center"><img src="docs/screenshots/mobile.png" width="260" alt="Dashboard on a phone"></p>
+
 ---
 
 ## 1. Run it with Docker (recommended)
@@ -153,6 +163,9 @@ The end-to-end suite builds the web app, starts its own API on port 8002 with AI
 `retailfy_e2e` database each run (created by `scripts/local_db.py` and by the Docker init script). It uses the installed
 Microsoft Edge (`PW_CHANNEL=chrome` for Chrome, or `PW_CHANNEL=` with `npx playwright install chromium`).
 
+On GitHub, `.github/workflows/tests.yml` runs the API tests (against a Postgres 16 service) and the web type check
+and unit tests on every push and pull request.
+
 ## 6. Deploy
 
 **Web → Vercel.** Import the repo, set **Root Directory = `web`**, and add `API_INTERNAL_URL` = your API's public URL
@@ -192,3 +205,7 @@ and chat streaming through Vercel's proxy should be checked once after the first
 
 **Disclaimer:** GST figures and assistant answers are general guidance from saved data, not tax advice. Confirm rates by
 HSN on the CBIC site and filings with a Chartered Accountant or on gst.gov.in.
+
+## License
+
+[MIT](LICENSE)
