@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Retail-FY · Sales, profit and GST for your shop</title>
+<meta name="description" content="Retail-FY: sales, profit and GST for small Indian retailers, with bill scanning, a sales forecast and a GST assistant.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
+<style>
+/* Same design tokens as web/src/app/globals.css */
+:root{--bg:#fff;--surface:#f6f6f7;--fg:#0a0a0a;--muted:#5c5c66;--border:#e4e4e8;--accent:#e4002b;--accent-fg:#fff;--accent-soft:#fde8ec;--positive:#0f7b45;--series-1:#2a78d6;--series-2:#eb6834;--series-3:#1baf7a;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0b0b0c;--surface:#161618;--fg:#f4f4f5;--muted:#a1a1aa;--border:#2a2a2e;--accent:#ff2d55;--accent-soft:#3a0d17;--positive:#4ade80;--series-1:#3987e5;--series-2:#d95926;--series-3:#199e70;color-scheme:dark}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:80px}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Archivo,ui-sans-serif,system-ui,sans-serif;-webkit-font-smoothing:antialiased;line-height:1.55;font-size:16px}
+.font-display,h1,h2,h3{font-stretch:125%;font-weight:800;letter-spacing:-.01em;line-height:1.15;margin:0}
+h1{font-size:clamp(2.1rem,5.5vw,3.6rem)}
+h2{font-size:clamp(1.6rem,3.5vw,2.3rem)}
+h3{font-size:1.15rem}
+p{margin:0}
+a{color:var(--accent);text-underline-offset:4px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.88em;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:1px 5px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+.muted{color:var(--muted)}
+
+/* Header */
+header{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--border)}
+.bar{display:flex;align-items:center;gap:24px;min-height:64px}
+.logo{display:flex;align-items:center;gap:8px;color:var(--fg);text-decoration:none}
+.logo .mark{display:grid;place-items:center;width:32px;height:32px;border-radius:6px;background:var(--accent);color:var(--accent-fg);font-stretch:125%;font-weight:800;font-size:.9rem}
+.logo span:last-child{font-stretch:125%;font-weight:800;font-size:1.15rem}
+nav{display:flex;gap:4px;margin-left:auto;overflow-x:auto}
+nav a{color:var(--muted);text-decoration:none;font-size:.92rem;padding:8px 10px;border-radius:8px;white-space:nowrap}
+nav a:hover{color:var(--fg);background:var(--surface)}
+@media (max-width:860px){nav{display:none}}
+
+/* Hero */
+.hero{padding:72px 0 40px}
+.eyebrow{color:var(--muted);font-size:.95rem;margin-bottom:14px}
+.hero p.lead{font-size:1.15rem;color:var(--muted);max-width:640px;margin-top:18px}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:8px;font-weight:600;text-decoration:none;font-size:15px}
+.btn.primary{background:#e4002b;color:#fff} /* light-mode red in both themes: white on the dark-mode red is only 3.6:1 */
+.btn.ghost{border:1px solid var(--border);color:var(--fg)}
+.btn.ghost:hover{background:var(--surface)}
+.shot{margin-top:44px;border:1px solid var(--border);border-radius:14px;overflow:hidden;background:var(--surface)}
+.shot img{display:block;width:100%;height:auto}
+
+/* Sections */
+section{padding:64px 0;border-top:1px solid var(--border)}
+.num{color:var(--accent);font-stretch:125%;font-weight:800;font-size:.9rem;margin-bottom:8px}
+.intro{color:var(--muted);max-width:720px;margin-top:12px;font-size:1.05rem}
+.grid{display:grid;gap:16px;margin-top:32px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+.g4{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.card{border:1px solid var(--border);border-radius:12px;padding:20px;background:var(--bg)}
+.card h3{margin-bottom:8px}
+.card p,.card li{color:var(--muted);font-size:.95rem}
+.card ul{margin:8px 0 0;padding-left:18px}
+.card.dark{background:#0a0a0a;color:#f4f4f5;border-color:#0a0a0a}
+.card.dark p,.card.dark li{color:#c4c4cc}
+.card.dark code{background:#26262a;border-color:#3a3a40;color:#f4f4f5}
+@media (prefers-color-scheme:dark){.card.dark{background:var(--surface);border-color:var(--border)}}
+.stat{font-stretch:125%;font-weight:800;font-size:1.9rem;margin:2px 0 4px}
+.tag{display:inline-block;font-size:.75rem;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);margin-bottom:10px}
+
+/* Flow steps */
+.steps{counter-reset:s;display:grid;gap:12px;margin-top:32px}
+.step{display:grid;grid-template-columns:44px 1fr;gap:16px;align-items:start;border:1px solid var(--border);border-radius:12px;padding:18px 20px}
+.step::before{counter-increment:s;content:counter(s);display:grid;place-items:center;width:44px;height:44px;border-radius:10px;background:var(--surface);font-stretch:125%;font-weight:800}
+.step h3{margin-bottom:4px}
+.step p{color:var(--muted);font-size:.95rem}
+
+/* Architecture diagram */
+.arch{margin-top:32px;display:grid;gap:12px}
+.layer{display:grid;grid-template-columns:150px 1fr;gap:12px;align-items:stretch}
+.layer .label{font-stretch:125%;font-weight:800;font-size:.85rem;color:var(--muted);display:flex;align-items:center}
+.boxes{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.box{border:1px solid var(--border);border-radius:10px;padding:12px 14px;background:var(--surface);font-size:.9rem}
+.box b{display:block;font-size:.95rem;margin-bottom:2px}
+.box span{color:var(--muted);font-size:.85rem}
+.box.hot{background:#e4002b;border-color:#e4002b;color:var(--accent-fg)}
+.box.hot span{color:var(--accent-fg);opacity:.85}
+.arrow{text-align:center;color:var(--muted);font-size:.85rem}
+@media (max-width:640px){.layer{grid-template-columns:1fr}}
+
+table{width:100%;border-collapse:collapse;margin-top:16px;font-size:.95rem}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--border)}
+th{color:var(--muted);font-weight:600;font-size:.85rem}
+td.n{font-variant-numeric:tabular-nums}
+tr.win td{font-weight:700}
+.tablebox{border:1px solid var(--border);border-radius:12px;padding:6px 8px 2px;margin-top:16px;overflow-x:auto}
+
+/* Build order */
+.timeline{margin-top:32px;display:grid;gap:0}
+.phase{display:grid;grid-template-columns:110px 1fr;gap:20px;padding:18px 0;border-bottom:1px solid var(--border)}
+.phase:last-child{border-bottom:0}
+.phase .when{font-stretch:125%;font-weight:800;color:var(--accent)}
+.phase p{color:var(--muted);font-size:.95rem;margin-top:4px}
+@media (max-width:640px){.phase{grid-template-columns:1fr;gap:4px}}
+
+footer{border-top:1px solid var(--border);padding:32px 0 48px;color:var(--muted);font-size:.9rem}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap bar">
+    <a class="logo" href="#top" aria-label="Retail-FY home"><span class="mark">₹</span><span>Retail-FY</span></a>
+    <nav aria-label="Sections">
+      <a href="#what">What it is</a>
+      <a href="#how">How it works</a>
+      <a href="#modules">Modules</a>
+      <a href="#architecture">Architecture</a>
+      <a href="#ml">Machine learning</a>
+      <a href="#build">Build order</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <div class="wrap hero">
+    <p class="eyebrow">Final year project · Sales, profit and GST for your shop</p>
+    <h1>Your retail store's sales, profit and GST, from a photo of the bill</h1>
+    <p class="lead">Retail-FY is a web app for small Indian retailers. Scan any bill, see this month's profit, know the GST you owe, see next week's sales and ask questions in English, Hindi or Hinglish, on a phone or a laptop.</p>
+    <div class="actions">
+      <a class="btn primary" href="#how">See how it works</a>
+      <a class="btn ghost" href="#architecture">System architecture</a>
+    </div>
+    <div class="shot"><img src="screenshots/dashboard.png" alt="Retail-FY dashboard: December net profit, sales, GST payable and a six-month chart" width="1440" height="900"></div>
+  </div>
+
+  <!-- 1 -->
+  <section id="what">
+    <div class="wrap">
+      <p class="num">01</p>
+      <h2>What Retail-FY is</h2>
+      <p class="intro">Most retail store owners keep bills in a drawer and find out their profit and GST at the end of the year from their CA. Retail-FY turns those bills into numbers they can use every day.</p>
+      <div class="grid g3">
+        <div class="card"><span class="tag">Scan</span><h3>Any bill in, a checked entry out</h3><p>Photo, PDF, Excel, CSV, Word or text. Gemini reads it, the app checks the GST maths and GSTINs, the owner reviews and saves.</p></div>
+        <div class="card"><span class="tag">Profit</span><h3>Profit &amp; loss</h3><p>By day, week, month and Indian financial year, with product margins and CSV/Excel export.</p></div>
+        <div class="card"><span class="tag">GST</span><h3>GST that adds up</h3><p>Output tax minus input tax credit, a GST calculator and a GST 2.0 rate table for about 100 common items.</p></div>
+        <div class="card"><span class="tag">Forecast</span><h3>Next 7 days of sales</h3><p>Expected units per product, from a machine learning model trained on the shop's own sales.</p></div>
+        <div class="card"><span class="tag">Assistant</span><h3>Ask in your own words</h3><p>Answers from the shop's own numbers, and GST rule questions from official GST Council and CBIC documents, with citations.</p></div>
+        <div class="card"><span class="tag">Anywhere</span><h3>Phone or laptop</h3><p>Installable as an app (PWA), dark mode, works on screens from 360 px wide.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 -->
+  <section id="how">
+    <div class="wrap">
+      <p class="num">02</p>
+      <h2>How it works, end to end</h2>
+      <p class="intro">One bill, from the shop counter to the dashboard.</p>
+      <div class="steps">
+        <div class="step"><div><h3>Sign up and set up the shop</h3><p>The owner creates an account with the shop's name, state and GSTIN. The GSTIN decides later whether a bill is a sale or a purchase, and the state decides CGST + SGST or IGST.</p></div></div>
+        <div class="step"><div><h3>Upload a bill</h3><p>The file type is detected from its content. Photos lose their GPS data, are rotated and resized. PDFs, Excel and Word files become text.</p></div></div>
+        <div class="step"><div><h3>AI reads it in the background</h3><p>Gemini returns the bill as structured data: party, GSTIN, date, every line with HSN, quantity, rate and GST %.</p></div></div>
+        <div class="step"><div><h3>The app checks it</h3><p>GSTIN checksum, date sanity, GST-inclusive prices converted, totals recomputed and compared with the printed total. Anything off is flagged.</p></div></div>
+        <div class="step"><div><h3>The owner reviews and saves</h3><p>The draft sits beside the original bill. Nothing is saved until the owner presses Save. Products are matched to the shop's list.</p></div></div>
+        <div class="step"><div><h3>Numbers update everywhere</h3><p>The dashboard, profit &amp; loss, GST payable and the sales forecast all read from the saved bills. The assistant can answer questions about them.</p></div></div>
+      </div>
+      <div class="grid g2" style="margin-top:24px">
+        <div class="shot" style="margin:0"><img src="screenshots/sales.png" alt="Profit and loss by month with CSV and Excel export" loading="lazy"></div>
+        <div class="shot" style="margin:0"><img src="screenshots/assistant.png" alt="Assistant answering GST questions from the shop's data" loading="lazy"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 -->
+  <section id="modules">
+    <div class="wrap">
+      <p class="num">03</p>
+      <h2>Inside each module</h2>
+      <p class="intro">Each module is a folder in the code, with its own tests.</p>
+      <div class="grid g2">
+        <div class="card"><h3>Accounts and shop isolation</h3><ul><li>Email and password, hashed with Argon2.</li><li>Sign-in is an httpOnly cookie; signing out revokes it.</li><li>Every query is filtered to the signed-in shop automatically, so one shop can never see another's data.</li><li>Login lockout, CSRF origin check, security headers.</li></ul></div>
+        <div class="card"><h3>Bills (sales, purchases, expenses)</h3><ul><li>One table for all three kinds, so P&amp;L and GST work the same.</li><li>Money is exact: Decimal on the server, whole paise in the browser, both rounding half-up.</li><li>Duplicate bill detection and paid/unpaid status.</li></ul></div>
+        <div class="card"><h3>Bill scanning</h3><ul><li>File detection, image clean-up, PDF and spreadsheet reading.</li><li>Gemini structured output, with fallback models if one is busy.</li><li>Optional Tesseract OCR first to save AI cost.</li><li>Validation turns the AI's answer into a draft for review.</li></ul></div>
+        <div class="card"><h3>Profit, loss and GST</h3><ul><li>Sales − purchases − expenses, on a cash basis.</li><li>Grouped by day, week, month or financial year (April–March).</li><li>Net GST = GST on sales − input tax credit on purchases.</li><li>Product margins and CSV/Excel export.</li></ul></div>
+        <div class="card"><h3>Sales forecast</h3><ul><li>Expected units per product for each of the next 7 days.</li><li>Gradient-boosted trees trained per shop.</li><li>Its measured error is shown beside two simple baselines.</li></ul></div>
+        <div class="card"><h3>GST calculator and rate table</h3><ul><li>Add or remove GST at any slab: 0, 0.25, 3, 5, 18, 40%.</li><li>GST 2.0 rates for about 100 everyday items, loaded from a CSV so rates change without a redeploy.</li></ul></div>
+        <div class="card"><h3>Assistant</h3><ul><li>Seven tools: profit, top products, margins, find bills, rate lookup, GST due, GST document search.</li><li>Every tool runs on a database session locked to the shop.</li><li>Answers stream word by word; chats are saved per user.</li><li>Rate limits: 20 messages per 10 minutes, 200 a day.</li></ul></div>
+        <div class="card"><h3>GST document search (RAG)</h3><ul><li>Five official documents, up to the 57th GST Council (Oct 2026).</li><li>About 550 passages, each turned into a 768-number embedding.</li><li>The assistant answers rule questions from the best passages and cites document and page.</li></ul></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 -->
+  <section id="architecture">
+    <div class="wrap">
+      <p class="num">04</p>
+      <h2>System architecture</h2>
+      <p class="intro">The browser talks only to the Next.js site, which forwards <code>/api/*</code> to FastAPI. That keeps the sign-in cookie first-party.</p>
+      <div class="arch" role="img" aria-label="Architecture: browser to Next.js web app, which proxies to the FastAPI API; the API uses PostgreSQL, file storage and Google Gemini">
+        <div class="layer"><div class="label">Client</div><div class="boxes"><div class="box"><b>Browser or installed app</b><span>Phone or laptop · PWA · offline page</span></div></div></div>
+        <div class="arrow">↓ HTTPS</div>
+        <div class="layer"><div class="label">Web</div><div class="boxes"><div class="box"><b>Next.js 15</b><span>TypeScript · Tailwind 4 · Recharts</span></div><div class="box"><b>/api/* proxy</b><span>Same origin, so cookies stay first-party</span></div></div></div>
+        <div class="arrow">↓</div>
+        <div class="layer"><div class="label">API</div><div class="boxes"><div class="box hot"><b>FastAPI</b><span>Auth · bills · scan jobs · analytics · chat</span></div><div class="box"><b>Forecast (ML)</b><span>scikit-learn</span></div><div class="box"><b>RAG search</b><span>numpy cosine similarity</span></div></div></div>
+        <div class="arrow">↓</div>
+        <div class="layer"><div class="label">Data &amp; AI</div><div class="boxes"><div class="box"><b>PostgreSQL 16</b><span>SQLAlchemy 2 · Alembic migrations</span></div><div class="box"><b>File storage</b><span>Local folder or S3 / R2 / MinIO</span></div><div class="box"><b>Google Gemini</b><span>Bill reading · chat · embeddings</span></div></div></div>
+      </div>
+      <div class="tablebox">
+        <table>
+          <thead><tr><th>Part</th><th>Stack</th><th>Deploys to</th></tr></thead>
+          <tbody>
+            <tr><td>Web</td><td>Next.js 15 (App Router) · TypeScript · Tailwind 4 · Recharts · PWA</td><td>Vercel</td></tr>
+            <tr><td>API</td><td>FastAPI · SQLAlchemy 2 · Alembic · Pydantic 2 · Python 3.12</td><td>Render or Railway (Docker)</td></tr>
+            <tr><td>Data</td><td>PostgreSQL 16 · S3-compatible storage</td><td>Managed Postgres · Cloudflare R2</td></tr>
+            <tr><td>AI</td><td>Google Gemini (google-genai) · Tesseract OCR fallback</td><td>Google AI API</td></tr>
+            <tr><td>Tests</td><td>pytest (188) · Vitest (54) · Playwright end-to-end · GitHub Actions</td><td>Every push</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 -->
+  <section id="ml">
+    <div class="wrap">
+      <p class="num">05</p>
+      <h2>Where the ML fits</h2>
+      <p class="intro">Three kinds of AI, each doing one job, each measured.</p>
+      <div class="grid g3">
+        <div class="card dark"><span class="tag">Trained in the app</span><h3>Sales forecast</h3><p style="margin-top:6px">scikit-learn <code>HistGradientBoostingRegressor</code> with Poisson loss, since sales are counts. One model for all products, kept small so it doesn't learn noise.</p></div>
+        <div class="card"><span class="tag">Embeddings</span><h3>GST document search</h3><p>Gemini embeddings find passages by meaning, not by matching words. Passages scoring below 0.62 are dropped, so off-topic questions get no made-up sources.</p></div>
+        <div class="card"><span class="tag">Language model</span><h3>Bill reading and chat</h3><p>Gemini reads bills into a fixed schema and runs the assistant with function calling. Rules in code, not the AI, check every number.</p></div>
+      </div>
+
+      <div class="grid g2">
+        <div class="card">
+          <h3>How the forecast is built</h3>
+          <ul>
+            <li><b>Data:</b> units sold per product per day, from the shop's sale bills.</li>
+            <li><b>Features:</b> weekday, festival week, units sold 7 and 14 days earlier, and averages over days 7–13 and 7–34 before. Only sales at least 7 days old, so a 7-day forecast never needs a value that doesn't exist yet.</li>
+            <li><b>Test:</b> the last 28 days are held out and forecast blind.</li>
+            <li><b>Needs:</b> at least 69 days of sales history.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Forecast error (lower is better)</h3>
+          <p>Error on 7-day totals per product (WAPE), demo shop, 5 Dec 2026.</p>
+          <table>
+            <thead><tr><th>Method</th><th>Error</th></tr></thead>
+            <tbody>
+              <tr class="win"><td>Gradient-boosted model</td><td class="n">21.6%</td></tr>
+              <tr><td>28-day average</td><td class="n">22.6%</td></tr>
+              <tr><td>Same weekday last week</td><td class="n">31.3%</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h3>Document search accuracy</h3>
+          <p>30 test questions, worded differently from the documents on purpose.</p>
+          <table>
+            <thead><tr><th>Method</th><th>Ranked 1st</th><th>In top 5</th></tr></thead>
+            <tbody>
+              <tr><td>Keyword</td><td class="n">13.3%</td><td class="n">40.0%</td></tr>
+              <tr class="win"><td>Meaning (used)</td><td class="n">76.7%</td><td class="n">100%</td></tr>
+              <tr><td>Hybrid</td><td class="n">43.3%</td><td class="n">90.0%</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="shot" style="margin:0"><img src="screenshots/forecast.png" alt="Expected sales per product for the next 7 days" loading="lazy"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6 -->
+  <section id="build">
+    <div class="wrap">
+      <p class="num">06</p>
+      <h2>Suggested build order</h2>
+      <p class="intro">Each step stands on the one before it, and the app is usable after every step.</p>
+      <div class="timeline">
+        <div class="phase"><div class="when">Step 1</div><div><h3>Money and GST maths</h3><p>Line and bill totals, CGST/SGST/IGST split, rounding. Test it first: everything else builds on it.</p></div></div>
+        <div class="phase"><div class="when">Step 2</div><div><h3>Database and accounts</h3><p>Shops, users, products, bills. Sign-up, sign-in and the shop isolation guard.</p></div></div>
+        <div class="phase"><div class="when">Step 3</div><div><h3>Bills by hand</h3><p>Add sales, purchases and expenses through a form. The app is now a working ledger.</p></div></div>
+        <div class="phase"><div class="when">Step 4</div><div><h3>Dashboard and profit &amp; loss</h3><p>Aggregate saved bills by period, GST payable, product margins, export. Load demo data to see it.</p></div></div>
+        <div class="phase"><div class="when">Step 5</div><div><h3>Bill scanning</h3><p>File handling, Gemini extraction, validation and the review screen. This is the step that saves owners time.</p></div></div>
+        <div class="phase"><div class="when">Step 6</div><div><h3>GST rates and calculator</h3><p>The GST 2.0 rate table and calculator, which the assistant also uses.</p></div></div>
+        <div class="phase"><div class="when">Step 7</div><div><h3>Assistant</h3><p>Chat with tools that read the shop's own data, streamed answers, saved chats, rate limits.</p></div></div>
+        <div class="phase"><div class="when">Step 8</div><div><h3>GST document search (RAG)</h3><p>Ingest official documents, embed, search, cite. Measure it with an evaluation set before trusting it.</p></div></div>
+        <div class="phase"><div class="when">Step 9</div><div><h3>Sales forecast</h3><p>Needs months of sales, so it comes last. Compare against simple baselines and show the error.</p></div></div>
+        <div class="phase"><div class="when">Step 10</div><div><h3>Polish and ship</h3><p>PWA, dark mode, mobile layout, security headers, end-to-end tests, CI and deployment.</p></div></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Retail-FY · Final year project · MIT licence</span>
+    <span>GST figures are general guidance, not tax advice.</span>
+  </div>
+</footer>
+
+</body>
+</html>
