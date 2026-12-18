@@ -4,7 +4,8 @@ import type { NextConfig } from "next";
 const API_INTERNAL_URL = process.env.API_INTERNAL_URL ?? "http://localhost:8001";
 
 const nextConfig: NextConfig = {
-  output: "standalone",
+  // Standalone is for the Docker image; the e2e build (own distDir) runs `next start`, which doesn't support it.
+  output: process.env.NEXT_DIST_DIR ? undefined : "standalone",
   // Lets a second server (e.g. Playwright's) build into its own folder without clobbering `next dev`.
   distDir: process.env.NEXT_DIST_DIR || ".next",
   poweredByHeader: false,

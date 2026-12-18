@@ -6,6 +6,7 @@ The generator opens its own shop-scoped DB session (the request's session may cl
 import datetime as dt
 import json
 import logging
+import threading
 import uuid
 from collections.abc import Iterator
 from typing import Any
@@ -26,9 +27,17 @@ HISTORY_MESSAGES = 20
 MAX_TOOL_PAYLOAD = 6000  # characters of a tool result kept in the history table
 
 
+_last_ts = dt.datetime.min.replace(tzinfo=dt.UTC)
+_ts_lock = threading.Lock()
+
+
 def _message(**fields) -> ChatMessage:
     # App-side timestamp: Postgres now() is per transaction, which would tie messages saved together.
-    return ChatMessage(created_at=dt.datetime.now(dt.UTC), **fields)
+    # Forced strictly increasing: the Windows clock ticks every ~1-15 ms, and a tie would sort by random UUID.
+    global _last_ts
+    with _ts_lock:
+        _last_ts = max(dt.datetime.now(dt.UTC), _last_ts + dt.timedelta(microseconds=1))
+        return ChatMessage(created_at=_last_ts, **fields)
 
 
 def sse(event: str, data: dict[str, Any]) -> str:
@@ -129,4 +138,5 @@ def stream_reply(shop_id: uuid.UUID, user_id: uuid.UUID, session_id: uuid.UUID |
                     db.add(_message(session_id=chat.id, role="assistant", content="".join(answer).strip() + " …"))
                     db.commit()
                 except Exception:
+                    log.exception("Could not save a partial answer")
                     db.rollback()
