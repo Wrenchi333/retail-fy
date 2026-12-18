@@ -96,11 +96,17 @@ export function ForecastCard() {
             </tbody>
           </table>
 
+          {!f.accuracy && (
+            <p className="mt-3 text-xs text-muted">
+              Machine-learning forecast (gradient-boosted trees) from your sales history, weekdays and festival weeks. Its
+              accuracy is measured once there are 28 days of sales.
+            </p>
+          )}
           {f.accuracy && (
             <p className="mt-3 text-xs text-muted">
               Machine-learning forecast (gradient-boosted trees) from your sales history, weekdays and festival weeks. Tested on the last{" "}
               {f.accuracy.holdout_days} days, its weekly totals were off by {f.accuracy.wape_model}% on average, against{" "}
-              {f.accuracy.wape_average}% for a 28-day average and {f.accuracy.wape_last_week}% for &ldquo;same as last week&rdquo;.
+              {f.accuracy.wape_average}% for a {f.accuracy.average_days}-day average and {f.accuracy.wape_last_week}% for &ldquo;same as last week&rdquo;.
             </p>
           )}
         </>

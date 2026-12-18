@@ -58,7 +58,7 @@ def products(
 
 @router.get("/analytics/forecast", response_model=ForecastOut)
 def forecast(ctx: CurrentCtx) -> ForecastOut:
-    """Expected units per product for the next 7 days, with the model's error on the last 28 days."""
+    """Expected units per product for the next 7 days, with the model's error on recent weeks (up to 28 days)."""
     return ForecastOut.model_validate(asdict(sales_forecast(ctx.db, ctx.shop_id)))
 
 

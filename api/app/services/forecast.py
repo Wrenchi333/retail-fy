@@ -5,9 +5,11 @@ How it works (one model for all products):
   * Features only use sales at least 7 days old, so a forecast up to 7 days ahead never needs a
     number we don't have yet: weekday, festival week, units sold 7 and 14 days earlier, and the
     daily average over days 7–13 and 7–34 before.
+  * Short history (21–68 days): the 7–34 day average is left out, so features need only 14 days
+    back, and the accuracy test uses as many whole weeks (up to 4) as leave a week to train on.
   * Model: gradient-boosted trees (scikit-learn HistGradientBoostingRegressor) with Poisson loss,
     which suits counts: predictions are never negative.
-  * Accuracy: train without the last 28 days, forecast those days, add them up into 7-day totals per
+  * Accuracy: train without the last 28 days (fewer with a short history), forecast those days, add them up into 7-day totals per
     product (what the dashboard shows), and compare the error (WAPE = total absolute error / total
     units sold) with two simple baselines: "same weekday last week" and "the 28-day average".
     Single products on single days are mostly random, so weekly totals are the fair measure.
@@ -27,9 +29,11 @@ from app.core.dates import festival_on, today_ist
 HORIZON = 7
 HOLDOUT = 28
 LOOKBACK = 34  # the oldest day a feature reads, counted back from the day being forecast
-MIN_HISTORY = LOOKBACK + HOLDOUT + HORIZON  # 69 days: enough to build features, test and train
+SHORT_LOOKBACK = 14  # without the 7–34 day average
+FULL_HISTORY = LOOKBACK + HOLDOUT + HORIZON  # 69 days: full features and a 4-week accuracy test
+MIN_HISTORY = SHORT_LOOKBACK + HORIZON  # 21 days: short features and one week to learn from
 FEATURES = ["weekday", "festival", "units_7_days_before", "units_14_days_before", "avg_days_7_to_13", "avg_days_7_to_34"]
-LAG7, AVG28 = 2, 5  # columns the baselines reuse
+LAG7 = 2  # column the "same weekday last week" baseline reuses
 
 
 @dataclass
@@ -48,6 +52,7 @@ class Accuracy:
     wape_model: float
     wape_last_week: float
     wape_average: float
+    average_days: int  # the "average" baseline: 28-day average, or 7-day with a short history
 
 
 @dataclass
@@ -60,17 +65,19 @@ class Forecast:
     message: str | None = None  # why there is no forecast
 
 
-def _features(grid: np.ndarray, day: dt.date, t: int) -> np.ndarray:
+def _features(grid: np.ndarray, day: dt.date, t: int, full: bool = True) -> np.ndarray:
     """Feature rows for every product for day index t (needs grid up to t - 7 only)."""
     p = grid.shape[0]
-    return np.column_stack([
+    cols = [
         np.full(p, day.weekday()),
         np.full(p, 1.0 if festival_on(day) else 0.0),
         grid[:, t - 7],
         grid[:, t - 14],
         grid[:, t - 13 : t - 6].mean(axis=1),
-        grid[:, t - LOOKBACK : t - 6].mean(axis=1),
-    ])
+    ]
+    if full:
+        cols.append(grid[:, t - LOOKBACK : t - 6].mean(axis=1))
+    return np.column_stack(cols)
 
 
 def _model(rows: int) -> HistGradientBoostingRegressor:
@@ -82,9 +89,9 @@ def _model(rows: int) -> HistGradientBoostingRegressor:
     )
 
 
-def _weekly_wape(pred: np.ndarray, actual: np.ndarray, products: int) -> float:
+def _weekly_wape(pred: np.ndarray, actual: np.ndarray, products: int, holdout: int) -> float:
     """Error of 7-day totals per product; inputs are holdout rows ordered day by day, products within a day."""
-    week = lambda v: v.reshape(HOLDOUT // HORIZON, HORIZON, products).sum(axis=1)  # noqa: E731
+    week = lambda v: v.reshape(holdout // HORIZON, HORIZON, products).sum(axis=1)  # noqa: E731
     return round(float(np.abs(week(pred) - week(actual)).sum() / actual.sum() * 100), 1)
 
 
@@ -117,25 +124,34 @@ def sales_forecast(db: Session, shop_id: uuid.UUID, today: dt.date | None = None
     for r in rows:
         grid[index[r.id], (r.date - start).days] = float(r.units)
 
+    full = span >= FULL_HISTORY
+    lookback = LOOKBACK if full else SHORT_LOOKBACK
+    # Whole weeks held out for the accuracy test, leaving at least a week to train on (0 = no test yet).
+    holdout = HOLDOUT if full else min(HOLDOUT, (span - lookback - HORIZON) // HORIZON * HORIZON)
+    avg_col, avg_days = (5, 28) if full else (4, 7)  # the "average" baseline reuses this feature
+
     # Training rows: every day that has a full feature window.
-    ts = range(LOOKBACK, span)
-    X = np.vstack([_features(grid, start + dt.timedelta(days=t), t) for t in ts])
+    ts = range(lookback, span)
+    X = np.vstack([_features(grid, start + dt.timedelta(days=t), t, full) for t in ts])
     y = np.concatenate([grid[:, t] for t in ts])
-    in_test = np.repeat([t >= span - HOLDOUT for t in ts], len(products))
+    in_test = np.repeat([t >= span - holdout for t in ts], len(products))
 
     accuracy = None
-    if y[in_test].sum() > 0:
+    if holdout and y[in_test].sum() > 0:
         pred = _model(int((~in_test).sum())).fit(X[~in_test], y[~in_test]).predict(X[in_test])
         n = len(products)
         accuracy = Accuracy(
-            holdout_days=HOLDOUT,
-            wape_model=_weekly_wape(pred, y[in_test], n),
-            wape_last_week=_weekly_wape(X[in_test][:, LAG7], y[in_test], n),
-            wape_average=_weekly_wape(X[in_test][:, AVG28], y[in_test], n),
+            holdout_days=holdout,
+            wape_model=_weekly_wape(pred, y[in_test], n, holdout),
+            wape_last_week=_weekly_wape(X[in_test][:, LAG7], y[in_test], n, holdout),
+            wape_average=_weekly_wape(X[in_test][:, avg_col], y[in_test], n, holdout),
+            average_days=avg_days,
         )
 
     model = _model(len(y)).fit(X, y)
-    future = np.column_stack([model.predict(_features(grid, day, span - 1 + h)) for h, day in enumerate(days, start=1)])
+    future = np.column_stack(
+        [model.predict(_features(grid, day, span - 1 + h, full)) for h, day in enumerate(days, start=1)]
+    )
     out = [
         ProductForecast(
             product_id=pid,

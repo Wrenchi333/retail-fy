@@ -54,9 +54,24 @@ def test_learns_the_weekly_pattern_and_reports_accuracy(db):
     assert atta.last_7 == 90 and sugar.last_7 == 35
 
     acc = f.accuracy
-    assert acc is not None and acc.holdout_days == 28
+    assert acc is not None and acc.holdout_days == 28 and acc.average_days == 28
     assert acc.wape_model < 10  # a perfectly regular pattern is easy
     assert acc.wape_last_week == 0  # ...and "same weekday last week" is exact for it
+
+
+def test_short_history_forecasts_from_three_weeks(db):
+    shop = _shop_with_sales(db, "A", MIN_HISTORY, weekly_pattern)
+    f = sales_forecast(db, shop.id, TODAY)
+    assert f.message is None and f.accuracy is None  # a forecast, but no week left over to test it on
+    atta, sugar = f.products
+    assert atta.name == "Atta 5 kg" and atta.next_7 > sugar.next_7 > 0
+
+
+def test_short_history_tests_accuracy_on_whole_weeks(db):
+    shop = _shop_with_sales(db, "A", 35, weekly_pattern)  # 14 for features, 7 to train, 14 to test
+    acc = sales_forecast(db, shop.id, TODAY).accuracy
+    assert acc is not None and acc.holdout_days == 14 and acc.average_days == 7
+    assert acc.wape_last_week == 0
 
 
 def test_needs_enough_history(db):

@@ -79,6 +79,7 @@ class ForecastAccuracyOut(BaseModel):
     wape_model: float
     wape_last_week: float
     wape_average: float
+    average_days: int
 
 
 class ForecastOut(BaseModel):

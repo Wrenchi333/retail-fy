@@ -54,3 +54,15 @@ def test_demo_account_can_sign_in(db, client):
     res = client.post("/api/auth/login", json={"email": DEMO_EMAIL, "password": DEMO_PASSWORD})
     assert res.status_code == 200, res.text
     assert res.json()["shop"]["name"] == "Shree Ganesh Kirana Stores"
+
+
+def test_short_demo_shows_a_forecast(db):
+    from app.services.forecast import MIN_HISTORY, sales_forecast
+
+    today = date(2026, 11, 26)
+    shop = seed_demo(db, today=today, days=MIN_HISTORY)
+    db.commit()
+    with new_session(shop.id) as s:
+        assert s.scalar(select(func.min(Invoice.date))) == date(2026, 11, 6)  # nothing before the 21 days
+        f = sales_forecast(s, shop.id, today)
+    assert f.message is None and f.products and f.accuracy is None

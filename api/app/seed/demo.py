@@ -202,11 +202,14 @@ def expense_invoice(shop: Shop, day: date, category: str, party: str, gstin: str
     )
 
 
-def seed_demo(db: Session, today: date | None = None) -> Shop:
+def seed_demo(db: Session, today: date | None = None, days: int | None = None) -> Shop:
     today = today or date.today()
     rng = random.Random(2026)
-    month = today.month - 4
-    start = date(today.year + (month - 1) // 12, (month - 1) % 12 + 1, 1)  # 1st of the month 4 months back
+    if days:  # a short history, e.g. 21 days to show the forecast's minimum
+        start = today - timedelta(days=days - 1)
+    else:
+        month = today.month - 4
+        start = date(today.year + (month - 1) // 12, (month - 1) % 12 + 1, 1)  # 1st of the month 4 months back
 
     shop = Shop(
         name="Shree Ganesh Kirana Stores",
@@ -303,11 +306,11 @@ def seed_demo(db: Session, today: date | None = None) -> Shop:
     while month_start <= today:
         for category, party, gstin, amount, gst, dom in MONTHLY_EXPENSES:
             d = month_start.replace(day=dom)
-            if d <= today:
+            if start <= d <= today:
                 exp_no += 1
                 invoices.append(expense_invoice(shop, d, category, party, gstin, amount, gst, f"EXP-{exp_no:04d}"))
         bill_day = month_start.replace(day=18)
-        if bill_day <= today:
+        if start <= bill_day <= today:
             exp_no += 1
             amount = money(D(rng.randint(2600, 3900)))
             invoices.append(expense_invoice(
@@ -329,6 +332,7 @@ def delete_demo(db: Session) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--reset", action="store_true", help="delete the demo shop first")
+    parser.add_argument("--days", type=int, help="days of bills ending today (default: from the 1st, 4 months back)")
     args = parser.parse_args()
 
     with new_session() as db:
@@ -337,7 +341,7 @@ def main() -> None:
         elif db.scalar(select(User.id).where(User.email == DEMO_EMAIL)):
             print(f"Demo shop already exists — sign in as {DEMO_EMAIL}. Use --reset to recreate it.")
             return
-        shop = seed_demo(db)
+        shop = seed_demo(db, days=args.days)
         db.commit()
         counts = {
             kind: db.query(Invoice).filter(Invoice.shop_id == shop.id, Invoice.kind == kind).count()

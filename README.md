@@ -119,7 +119,8 @@ Docker, `https://your-api.onrender.com` in production). It is read at build time
 
 ## 4. Demo data, GST rates and AI
 
-- `python -m app.seed.demo [--reset]` creates *Shree Ganesh Kirana Stores* (Pune) with ~5 months of data ending today:
+- `python -m app.seed.demo [--reset] [--days N]` creates *Shree Ganesh Kirana Stores* (Pune) with ~5 months of data ending today
+  (or only the last N days, e.g. `--days 21` to show the forecast's minimum history):
   ~30 bills a day with festival peaks, twice-weekly restocking from three distributors (one in Gujarat → IGST) and
   monthly rent, salary, internet, packaging and electricity.
 - `python -m app.seed.gst_rates [--as-of YYYY-MM-DD] [--prune]` loads `api/app/seed/data/gst_rates.csv` (GST 2.0 from

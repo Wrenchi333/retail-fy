@@ -121,7 +121,11 @@ search work the same for all three kinds.
   error on 7-day totals per product (WAPE = total absolute error ÷ units sold) is compared with "same weekday last
   week" and "28-day average". On the demo shop (as of 5 Dec 2026): model 21.6%, 28-day average 22.6%, last week
   31.3%. Single products on single days are mostly random, so weekly totals are the fair measure.
-- **Needs** at least 69 days of sales history; otherwise the endpoint returns a message instead of a forecast.
+- **Needs** at least 21 days of sales history; otherwise the endpoint returns a message instead of a forecast.
+  From 69 days it uses everything above. With 21–68 days it leaves out the 7–34 day average (so features reach only
+  14 days back), tests on as many whole weeks (up to 4) as leave a week to train on, and compares with a 7-day
+  average instead of the 28-day one. Accuracy is shown from 28 days; between 21 and 27 days there is a forecast but
+  no week left to test it on. A short history gives a rougher forecast; this mode exists so a new shop sees one soon.
 - The festival calendar covers 2026; add each new year's dates in `core/dates.py`.
 
 ## GST document search (RAG)
