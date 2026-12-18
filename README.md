@@ -1,5 +1,7 @@
 # Retail-FY
 
+**A Semi-Automated GST and Profit Analytics System using AI and Machine Learning**
+
 Sales, profit and GST for small Indian retailers — kirana and general stores — on a phone or a laptop.
 
 - **Scan any bill** (photo, PDF, Excel/CSV, Word, text): Gemini reads it, the app checks GST maths and GSTINs, you
