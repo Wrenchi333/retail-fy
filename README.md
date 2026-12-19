@@ -25,6 +25,8 @@ Sales, profit and GST for small Indian retailers â€” kirana and general stores â
 
 Architecture, folder layout and database schema: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+Project presentation (15 slides, PowerPoint): [docs/Retail-FY.pptx](docs/Retail-FY.pptx).
+
 ## Screenshots
 
 | Dashboard | Next 7 days forecast |
