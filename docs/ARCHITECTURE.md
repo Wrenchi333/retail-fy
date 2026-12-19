@@ -14,7 +14,9 @@ Read in this order to understand the app in about an hour:
    `extraction/normalize.py` (checks that turn the AI's answer into a draft for review).
 6. **Assistant:** `api/app/chat/` (tools the AI may call) and `web/src/app/(app)/assistant/Assistant.tsx`.
 7. **Sales forecast (ML):** `api/app/services/forecast.py` and `web/src/components/ForecastCard.tsx`; see below.
-8. **GST document search (RAG):** `api/app/knowledge/` (chunking, ingest, search, evaluate) and the assistant tool
+8. **Inventory:** `api/app/services/inventory.py` (stock = bought − sold + adjustments, days left from the forecast)
+   and `web/src/app/(app)/inventory/InventoryView.tsx`.
+9. **GST document search (RAG):** `api/app/knowledge/` (chunking, ingest, search, evaluate) and the assistant tool
    `search_gst_documents` in `api/app/chat/tools.py`; see below.
 
 The tests in `api/tests/` and `web/src/lib/*.test.ts` are short worked examples of each rule.
@@ -98,6 +100,7 @@ Every table except `gst_rates` (shared reference data) has `shop_id → shops.id
 | **products** | id, shop_id, name, name_key (normalised for matching), hsn, default_gst_percent, unit, created_at, updated_at — unique (shop_id, name_key, hsn) |
 | **invoices** | id, shop_id, kind (sale·purchase·expense), invoice_number, date, party_name, party_gstin, party_state_code, supply_type (intra·inter), expense_category, taxable_value, cgst, sgst, igst, tax_total, round_off, grand_total, printed_total, payment_status (paid·unpaid), due_date, notes, source (manual·upload·seed), upload_id, created_by, created_at, updated_at — indexes (shop_id, date), (shop_id, kind) |
 | **invoice_items** | id, shop_id, invoice_id (cascade), product_id, line_no, name, hsn, qty, unit, rate_before_gst, gst_percent, taxable_value, cgst, sgst, igst, line_total |
+| **stock_adjustments** | id, shop_id, product_id (cascade), date, qty (+ adds, − removes; never 0), reason (opening·damaged·lost·count·other), note, created_by, created_at — index (shop_id, product_id) |
 | **uploads** | id, shop_id, original_filename, content_type, size_bytes, sha256, storage_key, created_by, created_at — index (shop_id, sha256) for duplicate detection |
 | **jobs** | id, shop_id, upload_id, type, status (queued·running·done·failed), attempts, result (JSONB extraction), error, created_at, started_at, finished_at |
 | **chat_sessions** | id, shop_id, user_id, title, created_at, updated_at |

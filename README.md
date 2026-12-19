@@ -4,6 +4,9 @@
 
 Sales, profit and GST for small Indian retailers — kirana and general stores — on a phone or a laptop.
 
+**Live demo: https://retail-fy.vercel.app** — sign in as **demo@retailfy.test** / **demo-kirana-2026** (a shared demo
+shop; the API is on a free plan, so the first load after a quiet spell can take up to a minute).
+
 - **Scan any bill** (photo, PDF, Excel/CSV, Word, text): Gemini reads it, the app checks GST maths and GSTINs, you
   review and save.
 - **Profit & loss** by day, week, month and Indian financial year, with product margins, CSV/Excel export and a
@@ -11,6 +14,9 @@ Sales, profit and GST for small Indian retailers — kirana and general stores �
 - **Sales forecast** (machine learning): expected units per product for the next 7 days on the dashboard, from
   gradient-boosted trees trained on the shop's own sales, weekdays and festival weeks, with its measured error shown
   beside two simple baselines.
+- **Inventory**: stock in hand per product worked out from the saved bills (bought − sold + adjustments for opening
+  stock, damage and counts), its value at cost, and *days left* from the sales forecast, so products about to run out
+  are flagged.
 - **GST** calculator and a GST 2.0 rate table for ~100 common retail items.
 - **Assistant** for GST, profit, stock and loans that answers from the shop's own numbers, in English, Hindi or
   Hinglish, and answers GST rule questions from official GST Council and CBIC documents with citations (RAG).
@@ -20,12 +26,15 @@ Sales, profit and GST for small Indian retailers — kirana and general stores �
 |---|---|
 | `web/` | Next.js 15 (App Router) · TypeScript · Tailwind 4 · Recharts · PWA |
 | `api/` | FastAPI · SQLAlchemy 2 · Alembic · Pydantic v2 · Python 3.12 |
-| Data | PostgreSQL 16 · S3-compatible storage (MinIO locally) |
+| Data | PostgreSQL 16+ · S3-compatible storage (MinIO locally) |
+| Hosting | Vercel (web) · Render (API, Docker) · Neon (Postgres) — see §6 |
 | AI | Google Gemini via `google-genai` (invoice extraction + chat with function calling) · Tesseract OCR fallback |
 
 Architecture, folder layout and database schema: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 Project presentation (15 slides, PowerPoint): [docs/Retail-FY.pptx](docs/Retail-FY.pptx).
+
+What every screen does and how it works (20-page PDF): [docs/Retail-FY-page-by-page-guide.pdf](docs/Retail-FY-page-by-page-guide.pdf).
 
 ## Screenshots
 
@@ -34,6 +43,8 @@ Project presentation (15 slides, PowerPoint): [docs/Retail-FY.pptx](docs/Retail-
 | ![Dashboard with the month's profit, sales, GST and a 6-month chart](docs/screenshots/dashboard.png) | ![Expected sales per product for the next 7 days](docs/screenshots/forecast.png) |
 | **Assistant** | **Sales & profit** |
 | ![Assistant answering GST rate and GST payable questions from the shop's data](docs/screenshots/assistant.png) | ![Profit and loss by month with CSV and Excel export](docs/screenshots/sales.png) |
+| **Inventory** | **GST calculator** |
+| ![Stock in hand per product with days left from the forecast, low-stock products first](docs/screenshots/inventory.png) | ![GST calculator splitting a price into CGST and SGST](docs/screenshots/calculator.png) |
 
 <p align="center"><img src="docs/screenshots/mobile.png" width="260" alt="Dashboard on a phone"></p>
 
@@ -149,8 +160,8 @@ Docker, `https://your-api.onrender.com` in production). It is read at build time
 
 ### How the assistant works
 
-Seven tools — `get_pl`, `top_products`, `product_margins`, `find_invoices`, `gst_rate_lookup`, `gst_due_summary` and
-`search_gst_documents` — run on a database session locked to the signed-in shop. `search_gst_documents` is the
+Eight tools — `get_pl`, `top_products`, `product_margins`, `find_invoices`, `stock_levels`, `gst_rate_lookup`,
+`gst_due_summary` and `search_gst_documents` — run on a database session locked to the signed-in shop. `search_gst_documents` is the
 retrieval step of a RAG pipeline over official GST documents: the assistant answers rule questions from the passages
 it returns and cites them (see `docs/ARCHITECTURE.md`, "GST document search"). Automatic function calling is off; the API runs the call → tool →
 response loop itself and streams the answer as server-sent events. Chats are saved per user. Limits: 20 messages per
@@ -160,7 +171,7 @@ shop per 10 minutes, 200 per day.
 
 | Suite | Command | Covers |
 |---|---|---|
-| API (pytest) | `docker compose exec api pytest` · natively: `$env:TEST_DATABASE_URL = "postgresql+pg8000://retailfy:retailfy@localhost:5433/retailfy_test"` then `.\.venv\Scripts\python.exe -m pytest` | GST maths, FY bucketing, P&L aggregation, extraction validation with a mocked Gemini client, file handling, chat loop, shop data isolation |
+| API (pytest) | `docker compose exec api pytest` · natively: `$env:TEST_DATABASE_URL = "postgresql+pg8000://retailfy:retailfy@localhost:5433/retailfy_test"` then `.\.venv\Scripts\python.exe -m pytest` | GST maths, FY bucketing, P&L aggregation, stock levels, extraction validation with a mocked Gemini client, file handling, chat loop, shop data isolation |
 | Web unit (Vitest) | `cd web; npm.cmd test` | Calculator maths, money formatting, invoice totals, SSE parsing |
 | End-to-end (Playwright) | `cd web; npm.cmd run e2e` | Upload → review → save and the P&L period switch on desktop and phone; PWA offline behaviour |
 
@@ -173,7 +184,7 @@ and unit tests on every push and pull request.
 
 ## 6. Deploy
 
-Free setup: **web → Vercel**, **API → Render (free)**, **Postgres → Neon (free)**. The browser only ever talks to the
+Running now at **https://retail-fy.vercel.app** with exactly this setup. Free setup: **web → Vercel**, **API → Render (free)**, **Postgres → Neon (free)**. The browser only ever talks to the
 Vercel domain; `/api/*` is forwarded to the API, so the sign-in cookie stays first-party. A laptop and a phone signed in
 to the same account see the same data.
 
