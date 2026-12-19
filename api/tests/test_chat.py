@@ -91,6 +91,7 @@ def test_tool_declarations_are_valid_for_gemini():
         assert t.name in tools.LABELS
     assert {t.name for t in tools.TOOLS} == {
         "get_pl", "top_products", "product_margins", "find_invoices", "gst_rate_lookup", "gst_due_summary", "search_gst_documents",
+        "stock_levels",
     }
 
 

@@ -1,4 +1,4 @@
-"""Demo data: ~5 months of a Pune kirana store (sales, purchases from 3 suppliers, monthly expenses).
+"""Demo data: ~5 months of a Pune kirana store (sales, purchases from 3 suppliers, monthly expenses, opening stock).
 
     python -m app.seed.demo            # create the demo shop if it does not exist
     python -m app.seed.demo --reset    # delete and recreate it
@@ -22,7 +22,7 @@ from app.core.dates import FESTIVALS as CORE_FESTIVALS
 from app.core.india import gstin_check_char
 from app.core.security import hash_password
 from app.db import new_session
-from app.models import Invoice, InvoiceItem, Product, Shop, User
+from app.models import Invoice, InvoiceItem, Product, Shop, StockAdjustment, User
 from app.services.gst_math import compute_invoice, compute_line, money, rupee_round_off
 from app.services.products import name_key
 
@@ -274,6 +274,7 @@ def seed_demo(db: Session, today: date | None = None, days: int | None = None) -
 
     # Each restock run buys roughly what that half-week sold (stock on hand absorbs the gap), per supplier.
     purchase_no = defaultdict(int)
+    bought: dict[str, Decimal] = defaultdict(Decimal)
     for week_start in sorted(weekly_units):
         bill_day = max(week_start, start)
         if bill_day > today:
@@ -283,6 +284,7 @@ def seed_demo(db: Session, today: date | None = None, days: int | None = None) -
             item = next(i for i in CATALOG if i.name == name)
             qty = D(math.ceil(float(units) * rng.uniform(0.95, 1.0)))
             by_supplier[item.supplier].append((products[name], item, qty, item.buy))
+            bought[name] += qty
         for key, lines in by_supplier.items():
             party, gstin, state = SUPPLIERS[key]
             purchase_no[key] += 1
@@ -317,6 +319,18 @@ def seed_demo(db: Session, today: date | None = None, days: int | None = None) -
                 shop, bill_day, "Electricity", "MSEDCL", None, amount, D(0), f"EXP-{exp_no:04d}"
             ))
         month_start = (month_start.replace(day=28) + timedelta(days=4)).replace(day=1)
+
+    # Opening stock on the first day: covers what purchases fall short of sales, plus 2–20 days of sales left today,
+    # so a few products show as running low. Own random stream, so the bills above stay the same as before.
+    stock_rng = random.Random(7)
+    span = (today - start).days + 1
+    for item in CATALOG:
+        sold = sum(week[item.name] for week in weekly_units.values())
+        if not sold:
+            continue
+        left = float(sold) / span * stock_rng.uniform(2, 20)
+        qty = D(math.ceil(max(Decimal(0), sold - bought[item.name]) + D(left)))
+        db.add(StockAdjustment(shop_id=shop.id, product_id=products[item.name].id, date=start, qty=qty, reason="opening"))
 
     db.add_all(invoices)
     db.flush()

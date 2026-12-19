@@ -1,6 +1,7 @@
 from app.models.base import Base, ShopScoped
 from app.models.chat import ChatMessage, ChatSession
 from app.models.gst_rate import GstRate
+from app.models.inventory import StockAdjustment
 from app.models.invoice import Invoice, InvoiceItem, Product
 from app.models.knowledge import KnowledgeChunk, KnowledgeDocument
 from app.models.shop import Shop, User
@@ -19,6 +20,7 @@ __all__ = [
     "Product",
     "Shop",
     "ShopScoped",
+    "StockAdjustment",
     "Upload",
     "User",
 ]

@@ -19,6 +19,8 @@ from app.llm.base import ToolSpec
 from app.models import GstRate, Invoice
 from app.services import analytics
 from app.services.gst_rates import latest_as_of, search_rates
+from app.services.inventory import LOW_DAYS
+from app.services.inventory import stock_levels as _stock_levels
 from app.services.invoices import list_invoices
 
 PERIODS = ("daily", "weekly", "monthly", "annual")
@@ -249,6 +251,34 @@ def gst_due_summary(db: Session, shop_id: uuid.UUID, today: dt.date, month: str 
     }
 
 
+def stock_levels(db: Session, shop_id: uuid.UUID, today: dt.date, only_low: bool = False, limit: int = 25) -> dict:
+    if not isinstance(only_low, bool):
+        raise ValueError("only_low must be true or false")
+    limit = max(1, min(int(limit), 50))
+    inv = _stock_levels(db, shop_id, today)
+    items = [s for s in inv.items if s.status != "ok"] if only_low else inv.items
+    return {
+        "as_of": inv.today.isoformat(),
+        "stock_value_at_cost": _n(inv.stock_value),
+        "out_of_stock": sum(s.status == "out" for s in inv.items),
+        "running_low": sum(s.status == "low" for s in inv.items),
+        "products": [
+            {
+                "name": s.name, "unit": s.unit, "in_stock": _n(s.in_stock), "status": s.status,
+                "days_left": s.days_left, "expected_daily_sales": s.expected_daily,
+                "avg_cost": _n(s.avg_cost), "stock_value": _n(s.stock_value),
+                "last_sold": s.last_sold.isoformat() if s.last_sold else None,
+            }
+            for s in items[:limit]
+        ],
+        "note": (
+            "Stock = units bought - units sold on saved bills + manual adjustments (opening stock, damage, counts). "
+            f"'low' = expected to sell out within {LOW_DAYS} days by the sales forecast. Sorted most urgent first."
+            + (f" Forecast unavailable: {inv.forecast_message}" if inv.forecast_message else "")
+        ),
+    }
+
+
 # ---- registry ----------------------------------------------------------------------------------------------------
 
 _DATE = {"type": "string", "description": "Date as YYYY-MM-DD"}
@@ -312,6 +342,18 @@ TOOLS: list[ToolSpec] = [
         "with their source, date and page. Write the query in English.",
         {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]},
     ),
+    ToolSpec(
+        "stock_levels",
+        "Stock in hand for this shop's products (bought minus sold on saved bills, plus manual adjustments), its value at "
+        "cost, days of stock left by the sales forecast, and which products are out of stock or running low.",
+        {
+            "type": "object",
+            "properties": {
+                "only_low": {"type": "boolean", "description": "Only products out of stock or running low"},
+                "limit": {"type": "integer", "description": "Max products to list (1-50), default 25"},
+            },
+        },
+    ),
 ]
 
 _FUNCS = {
@@ -322,6 +364,7 @@ _FUNCS = {
     "gst_rate_lookup": gst_rate_lookup,
     "gst_due_summary": gst_due_summary,
     "search_gst_documents": search_gst_documents,
+    "stock_levels": stock_levels,
 }
 _ALLOWED_ARGS = {t.name: set(t.parameters.get("properties", {})) for t in TOOLS}
 
@@ -333,6 +376,7 @@ LABELS = {
     "gst_rate_lookup": "Looking up the GST rate",
     "gst_due_summary": "Adding up your GST",
     "search_gst_documents": "Searching official GST documents",
+    "stock_levels": "Checking your stock",
 }
 
 

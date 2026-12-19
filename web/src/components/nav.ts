@@ -4,6 +4,7 @@ import {
   Calculator,
   FileText,
   LayoutDashboard,
+  Boxes,
   Menu,
   Percent,
   ScanLine,
@@ -18,6 +19,7 @@ export const SIDEBAR: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/sales", label: "Sales & P&L", icon: BarChart3 },
   { href: "/invoices", label: "Invoices", icon: FileText },
+  { href: "/inventory", label: "Inventory", icon: Boxes },
   { href: "/scan", label: "Scan invoice", icon: ScanLine },
   { href: "/assistant", label: "Assistant", icon: Bot },
   { href: "/calculator", label: "GST calculator", icon: Calculator },
@@ -36,6 +38,7 @@ export const TABS: NavItem[] = [
 
 export const MORE: NavItem[] = [
   { href: "/invoices", label: "Invoices", icon: FileText },
+  { href: "/inventory", label: "Inventory", icon: Boxes },
   { href: "/calculator", label: "GST calculator", icon: Calculator },
   { href: "/rates", label: "GST rates", icon: Percent },
   { href: "/settings", label: "Settings", icon: Settings },

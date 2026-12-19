@@ -116,6 +116,30 @@ export type Forecast = {
   message: string | null;
 };
 
+/** GET /api/inventory — stock in hand = bought − sold + adjustments (api/app/services/inventory.py). */
+export type StockStatus = "out" | "low" | "ok";
+export type StockLine = {
+  product_id: string;
+  name: string;
+  unit: string;
+  in_stock: string;
+  avg_cost: string | null;
+  stock_value: string | null;
+  last_sold: string | null;
+  expected_daily: number | null;
+  days_left: number | null;
+  status: StockStatus;
+};
+export type Inventory = {
+  today: string;
+  stock_value: string;
+  low_count: number;
+  out_count: number;
+  forecast_message: string | null;
+  items: StockLine[];
+};
+export type AdjustReason = "opening" | "damaged" | "lost" | "count" | "other";
+
 export const KIND_LABEL: Record<Kind, string> = { sale: "Sale", purchase: "Purchase", expense: "Expense" };
 export const PARTY_LABEL: Record<Kind, string> = { sale: "Customer", purchase: "Supplier", expense: "Paid to" };
 
