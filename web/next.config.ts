@@ -9,6 +9,11 @@ const nextConfig: NextConfig = {
   // Lets a second server (e.g. Playwright's) build into its own folder without clobbering `next dev`.
   distDir: process.env.NEXT_DIST_DIR || ".next",
   poweredByHeader: false,
+  // Lets a phone on the same Wi-Fi use `next dev`: trusts the same hosts as the API's ALLOWED_ORIGINS (set by the .bat from .env).
+  allowedDevOrigins: (process.env.ALLOWED_ORIGINS ?? "")
+    .split(",")
+    .map((o) => (URL.canParse(o.trim()) ? new URL(o.trim()).hostname : ""))
+    .filter(Boolean),
   async headers() {
     return [
       {
