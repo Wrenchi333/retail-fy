@@ -15,10 +15,11 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
 from sqlalchemy.orm import Session
 
 from app.core.dates import FESTIVALS as CORE_FESTIVALS
+from app.core.dates import IST
 from app.core.india import gstin_check_char
 from app.core.security import hash_password
 from app.db import new_session
@@ -341,6 +342,23 @@ def delete_demo(db: Session) -> None:
     shop_id = db.scalar(select(User.shop_id).where(User.email == DEMO_EMAIL))
     if shop_id:
         db.execute(delete(Shop).where(Shop.id == shop_id))  # cascades to everything
+
+
+DEMO_DAYS = 21  # the live demo keeps 3 weeks of bills, the least the sales forecast needs
+
+
+def refresh_demo(db: Session, today: date) -> bool:
+    """Rebuild the shared demo shop if it wasn't built today (IST), so whatever visitors change lasts a day at most.
+
+    Called on demo sign-in on the live site. Returns True when it rebuilt the shop. The caller commits.
+    """
+    db.execute(text("SELECT pg_advisory_xact_lock(20261220)"))  # visitors signing in together rebuild it once
+    built = db.scalar(select(Shop.created_at).join(User, User.shop_id == Shop.id).where(User.email == DEMO_EMAIL))
+    if built is not None and built.astimezone(IST).date() >= today:
+        return False
+    delete_demo(db)
+    seed_demo(db, today=today, days=DEMO_DAYS)
+    return True
 
 
 def main() -> None:

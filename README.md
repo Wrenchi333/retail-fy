@@ -5,7 +5,8 @@
 Sales, profit and GST for small Indian retailers — kirana and general stores — on a phone or a laptop.
 
 **Live demo: https://retail-fy.vercel.app** — sign in as **demo@retailfy.test** / **demo-kirana-2026** (a shared demo
-shop; the API is on a free plan, so the first load after a quiet spell can take up to a minute).
+shop, rebuilt with fresh data every day, so feel free to add, edit and delete; the API is on a free plan, so the
+first load after a quiet spell can take up to a minute).
 
 - **Scan any bill** (photo, PDF, Excel/CSV, Word, text): Gemini reads it, the app checks GST maths and GSTINs, you
   review and save.

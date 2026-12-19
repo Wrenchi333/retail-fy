@@ -4,6 +4,8 @@ from fastapi import APIRouter, HTTPException, Request, Response, status
 from sqlalchemy import select
 
 from app.api.deps import CurrentCtx, DbSession, OwnerCtx, get_ctx
+from app.config import get_settings
+from app.core.dates import today_ist
 from app.core.india import STATES
 from app.core.rate_limit import RateLimiter
 from app.core.security import (
@@ -16,6 +18,7 @@ from app.core.security import (
 )
 from app.models import Shop, User
 from app.schemas.auth import LoginIn, MeOut, Message, ShopOut, ShopUpdate, SignupIn, StateOut, UserOut
+from app.seed.demo import DEMO_EMAIL, refresh_demo
 
 router = APIRouter(prefix="/api", tags=["auth"])
 
@@ -67,13 +70,18 @@ def signup(body: SignupIn, response: Response, db: DbSession) -> MeOut:
 @router.post("/auth/login", response_model=MeOut)
 def login(body: LoginIn, response: Response, db: DbSession) -> MeOut:
     email = body.email.lower()
-    if login_limiter.is_limited(email):
+    # The demo's password is public, so a lockout would only let one visitor block the demo for everyone else.
+    demo = email == DEMO_EMAIL
+    if not demo and login_limiter.is_limited(email):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many attempts. Try again in 15 minutes.")
+    if demo and get_settings().environment == "prod":
+        refresh_demo(db, today_ist())  # the live demo starts fresh each day; a laptop's demo is left alone
 
     user = db.scalar(select(User).where(User.email == email))
     ok = verify_password(user.password_hash if user else DUMMY_HASH, body.password)
     if not (user and ok and user.is_active):
-        login_limiter.hit(email)
+        if not demo:
+            login_limiter.hit(email)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong email or password")
 
     user.last_login_at = datetime.now(UTC)
@@ -89,7 +97,10 @@ def logout(request: Request, response: Response, db: DbSession) -> Message:
     except HTTPException:
         pass  # already signed out or expired: just clear the cookie
     else:
-        ctx.user.token_version += 1  # revokes this sign-in everywhere, so a copied cookie stops working too
+        # Revokes this sign-in everywhere, so a copied cookie stops working too. Not for the shared demo account,
+        # where it would sign out every other visitor.
+        if ctx.user.email != DEMO_EMAIL:
+            ctx.user.token_version += 1
         db.commit()
     clear_session_cookie(response)
     return Message(detail="Signed out")
