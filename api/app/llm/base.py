@@ -11,6 +11,7 @@ class LLMError(RuntimeError):
 
     def __init__(self, message: str, retryable: bool = True):
         super().__init__(message)
+        self.message = message  # always written by us for the user, never a raw error from a library
         self.retryable = retryable
 
 

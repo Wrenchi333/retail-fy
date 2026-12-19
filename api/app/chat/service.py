@@ -126,7 +126,7 @@ def stream_reply(shop_id: uuid.UUID, user_id: uuid.UUID, session_id: uuid.UUID |
             yield sse("done", {"message_id": str(msg.id), "model": getattr(provider, "last_model", None)})
         except LLMError as e:
             db.commit()  # keep tool records
-            yield sse("error", {"message": str(e)})
+            yield sse("error", {"message": e.message})
         except Exception:
             log.exception("Chat turn failed")
             db.rollback()

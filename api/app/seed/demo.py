@@ -381,7 +381,7 @@ def main() -> None:
             for kind in ("sale", "purchase", "expense")
         }
         print(f"Seeded '{shop.name}': {counts}")
-        print(f"Sign in as {DEMO_EMAIL} / {DEMO_PASSWORD}")
+        print(f"Sign in as {DEMO_EMAIL} (the demo password is in the README)")
 
 
 if __name__ == "__main__":

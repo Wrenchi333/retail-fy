@@ -38,7 +38,7 @@ Architecture, folder layout and database schema: [docs/ARCHITECTURE.md](docs/ARC
 
 Project presentation (15 slides, PowerPoint): [docs/Retail-FY.pptx](docs/Retail-FY.pptx).
 
-What every screen does and how it works (20-page PDF): [docs/Retail-FY-page-by-page-guide.pdf](docs/Retail-FY-page-by-page-guide.pdf).
+What every screen does and how it works (21-page PDF): [docs/Retail-FY-page-by-page-guide.pdf](docs/Retail-FY-page-by-page-guide.pdf).
 
 ## Screenshots
 

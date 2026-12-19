@@ -23,7 +23,8 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("message", (event) => {
-  // Sent on sign-out: forget cached page shells.
+  // Sent on sign-out: forget cached page shells. Only this site's own pages may ask.
+  if (event.origin !== self.location.origin) return;
   if (event.data === "clear-pages") event.waitUntil(caches.delete(PAGES).then(() => caches.open(PAGES)).then((c) => c.addAll(PRECACHE)));
 });
 
