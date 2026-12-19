@@ -1,3 +1,4 @@
+import hashlib
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -50,6 +51,37 @@ def decode_token(token: str) -> dict | None:
         )
     except jwt.PyJWTError:
         return None
+
+
+# Single-purpose tokens: "two-step" (the 5-minute "half signed in" cookie between password and authenticator code),
+# "verify" (email check link) and "reset" (forgot-password link). None has a "shop" claim, so decode_token (and so
+# every page of the app) refuses them, and each purpose refuses the others.
+PENDING_MINUTES = 5
+
+
+def create_purpose_token(purpose: str, user_id: uuid.UUID, minutes: int, **claims: object) -> str:
+    exp = datetime.now(UTC) + timedelta(minutes=minutes)
+    payload = {**claims, "sub": str(user_id), "purpose": purpose, "exp": exp}
+    return jwt.encode(payload, get_settings().jwt_secret.get_secret_value(), algorithm=ALGORITHM)
+
+
+def decode_purpose_token(token: str, purpose: str) -> dict | None:
+    try:
+        claims = jwt.decode(
+            token,
+            get_settings().jwt_secret.get_secret_value(),
+            algorithms=[ALGORITHM],
+            options={"require": ["sub", "purpose", "exp"]},
+        )
+        uuid.UUID(claims["sub"])
+    except (jwt.PyJWTError, ValueError):
+        return None
+    return claims if claims["purpose"] == purpose else None
+
+
+def password_fingerprint(password_hash: str) -> str:
+    """Goes in reset links so a link stops working once the password changes. A hash of the hash: links are readable."""
+    return hashlib.sha256(password_hash.encode()).hexdigest()[:16]
 
 
 def set_session_cookie(response: Response, token: str) -> None:

@@ -59,6 +59,6 @@ export type Shop = {
   address: string | null;
   phone: string | null;
 };
-export type User = { id: string; email: string; full_name: string; role: "owner" | "staff" };
+export type User = { id: string; email: string; full_name: string; role: "owner" | "staff"; totp_enabled: boolean; email_verified_at: string | null };
 export type Me = { user: User; shop: Shop };
 export type State = { code: string; name: string };

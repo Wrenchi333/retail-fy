@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, EmailStr, Field, StringConstraints
@@ -78,11 +79,52 @@ class UserOut(BaseModel):
     email: str
     full_name: str
     role: str
+    totp_enabled: bool = False
+    email_verified_at: datetime | None = None
 
 
 class MeOut(BaseModel):
     user: UserOut
     shop: ShopOut
+
+
+class TwoStepOut(BaseModel):
+    """Login answer when the password was right and the authenticator code is still needed."""
+
+    two_step_required: bool = True
+
+
+class CodeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # A 6-digit authenticator code or a backup code like "k7mq-2xpa".
+    code: Annotated[str, StringConstraints(strip_whitespace=True, min_length=6, max_length=20)]
+
+
+class EmailIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=254)]
+
+
+class TokenIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    token: Annotated[str, StringConstraints(min_length=10, max_length=2000)]
+
+
+class ResetIn(TokenIn):
+    password: Password
+
+
+class TwoStepSetupOut(BaseModel):
+    secret: str  # for typing into the app by hand when the QR code can't be scanned
+    otpauth_url: str
+    qr_svg: str  # data: URI of the QR code
+
+
+class BackupCodesOut(BaseModel):
+    backup_codes: list[str]
 
 
 class StateOut(BaseModel):

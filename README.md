@@ -21,6 +21,9 @@ first load after a quiet spell can take up to a minute).
 - **GST** calculator and a GST 2.0 rate table for ~100 common retail items.
 - **Assistant** for GST, profit, stock and loans that answers from the shop's own numbers, in English, Hindi or
   Hinglish, and answers GST rule questions from official GST Council and CBIC documents with citations (RAG).
+- **Email check and "forgot password"**: a link is emailed on sign-up and on request (works once, expires).
+- **Two-step login** (optional, in Settings): a code from Google Authenticator or any authenticator app after the
+  password, with one-use backup codes for a lost phone.
 - Installable as an app (PWA), dark mode, works at 360 px and up.
 
 | Part | Stack |
@@ -86,7 +89,7 @@ API (reading `.env`) and the web app in their own windows, waits until the app a
 ```powershell
 cd api
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install "sqlalchemy>=2.0.36,<2.1" "fastapi>=0.115,<1" uvicorn alembic "pydantic>=2.9,<3" "pydantic-settings>=2.7" email-validator pyjwt argon2-cffi python-multipart openpyxl pillow pillow-heif pdfplumber pytesseract python-docx xlrd google-genai boto3 scikit-learn pytest httpx pg8000 pgserver
+.\.venv\Scripts\python.exe -m pip install "sqlalchemy>=2.0.36,<2.1" "fastapi>=0.115,<1" uvicorn alembic "pydantic>=2.9,<3" "pydantic-settings>=2.7" email-validator pyjwt argon2-cffi segno python-multipart openpyxl pillow pillow-heif pdfplumber pytesseract python-docx xlrd google-genai boto3 scikit-learn pytest httpx pg8000 pgserver
 .\.venv\Scripts\python.exe scripts\local_db.py start          # Postgres on 127.0.0.1:5433
 $env:DATABASE_URL = "postgresql+pg8000://retailfy:retailfy@localhost:5433/retailfy"
 .\.venv\Scripts\python.exe -m alembic upgrade head
@@ -119,6 +122,8 @@ The API reads these from the environment (Docker Compose loads `.env`). Defaults
 | `JWT_EXPIRE_MINUTES` | `10080` | Sign-in lasts 7 days. |
 | `COOKIE_SECURE` | `false` | `true` in production (HTTPS). |
 | `ALLOWED_ORIGINS` | `http://localhost:3001` | Comma-separated web origins allowed to POST/PUT/DELETE (CSRF guard). |
+| `APP_URL` | `http://localhost:3001` | Web app address, for links in emails. |
+| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` / `MAIL_FROM` | empty / `587` | Email for "forgot password" and the email check (any SMTP provider, e.g. Brevo's free plan). Empty host: nothing is sent; in dev the email is printed in the API console. |
 | `STORAGE_BACKEND` | `local` | `local` (folder `UPLOAD_DIR`) or `s3`. |
 | `UPLOAD_DIR` | `./uploads` | Local storage folder. |
 | `MAX_UPLOAD_MB` / `MAX_FILES_PER_UPLOAD` | `20` / `10` | Upload limits. |
@@ -182,6 +187,8 @@ Microsoft Edge (`PW_CHANNEL=chrome` for Chrome, or `PW_CHANNEL=` with `npx playw
 
 On GitHub, `.github/workflows/tests.yml` runs the API tests (against a Postgres 16 service) and the web type check
 and unit tests on every push and pull request.
+`.github/workflows/codeql.yml` runs GitHub's CodeQL security scan on the Python and TypeScript code on every push and
+weekly; findings appear under the repo's **Security → Code scanning**.
 
 ## 6. Deploy
 
@@ -198,6 +205,9 @@ to the same account see the same data.
 4. Back on Render, set `ALLOWED_ORIGINS` to the exact Vercel URL (e.g. `https://retail-fy.vercel.app`).
 5. GitHub → Settings → Secrets and variables → Actions → **Variables**: `API_HEALTH_URL` = the Render URL +
    `/api/health`. `.github/workflows/keep-awake.yml` then pings it every 10 minutes so it doesn't fall asleep.
+6. Email (optional, for "forgot password" and the email check): make a free [Brevo](https://www.brevo.com) account,
+   verify a sender address, and on Render set `SMTP_HOST=smtp-relay.brevo.com`, `SMTP_USER` and `SMTP_PASSWORD`
+   (Brevo → SMTP & API) and `MAIL_FROM` (the verified sender). Without it, everything else works; no emails go out.
 
 To copy an existing database into Neon: `pg_dump --no-owner --no-acl -Fc` the local one, then
 `pg_restore --no-owner --no-acl --clean --if-exists -d "<neon url>"`. To start with demo data instead, run

@@ -52,6 +52,28 @@ function Logo({ compact = false }: { compact?: boolean }) {
   );
 }
 
+/** Shown until the owner clicks the link in the welcome email. */
+function VerifyEmailBanner({ email }: { email: string }) {
+  const [note, setNote] = useState<string | null>(null);
+  async function resend() {
+    try {
+      setNote((await api<{ detail: string }>("/api/auth/email/resend", { method: "POST" })).detail);
+    } catch (err) {
+      setNote(err instanceof ApiError ? err.message : "Could not send the email");
+    }
+  }
+  return (
+    <p role="status" className="mx-auto mb-4 max-w-6xl rounded-lg border border-border bg-surface px-3 py-2 text-sm">
+      Please confirm your email: open the link we sent to <b className="break-all">{email}</b>.{" "}
+      {note ?? (
+        <button type="button" onClick={resend} className="font-semibold text-accent underline underline-offset-4">
+          Send it again
+        </button>
+      )}
+    </p>
+  );
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -167,6 +189,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             You&apos;re offline. The GST calculator works; sales, invoices and scans need a connection.
           </p>
         )}
+        {!me.user.email_verified_at && <VerifyEmailBanner email={me.user.email} />}
         <div className="mx-auto max-w-6xl">{children}</div>
       </main>
 

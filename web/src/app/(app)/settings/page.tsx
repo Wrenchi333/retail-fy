@@ -9,6 +9,7 @@ import { ThemePicker } from "@/components/ThemeControls";
 import { Alert, Button, PageHeader, SelectField, TextField } from "@/components/ui";
 import { api, ApiError, type Shop, type State } from "@/lib/api";
 import { fieldErrors, gstinSchema } from "@/lib/validation";
+import { TwoStep } from "./TwoStep";
 import { z } from "zod";
 
 const shopSchema = z
@@ -141,6 +142,8 @@ export default function SettingsPage() {
           <LogOut className="size-4" aria-hidden /> Sign out
         </Button>
       </section>
+
+      <TwoStep />
     </>
   );
 }

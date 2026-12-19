@@ -12,7 +12,7 @@ import math
 import random
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import delete, select, text
@@ -229,6 +229,7 @@ def seed_demo(db: Session, today: date | None = None, days: int | None = None) -
             password_hash=hash_password(DEMO_PASSWORD),
             full_name="Ganesh Patil",
             role="owner",
+            email_verified_at=datetime.now(UTC),
         )
     )
 

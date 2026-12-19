@@ -64,6 +64,18 @@ def _clean_tables():
 
     burst_limiter.reset()
     daily_limiter.reset()
+    from app.api.routes.auth import mail_limiter, mail_total_limiter
+
+    mail_limiter.reset()
+    mail_total_limiter.reset()
+
+
+@pytest.fixture(autouse=True)
+def outbox(monkeypatch) -> list[dict]:
+    """Emails the app would send, as {to, subject, body}; nothing really goes out in tests."""
+    sent: list[dict] = []
+    monkeypatch.setattr("app.api.routes.auth.send_mail", lambda to, subject, body: sent.append({"to": to, "subject": subject, "body": body}))
+    return sent
 
 
 @pytest.fixture

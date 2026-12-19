@@ -96,7 +96,7 @@ Every table except `gst_rates` (shared reference data) has `shop_id → shops.id
 | Table | Columns |
 |---|---|
 | **shops** | id, name, legal_name, gstin, state_code (2-digit GST code), address, phone, created_at, updated_at |
-| **users** | id, shop_id, email (unique, lower-case), password_hash (argon2), full_name, role (owner·staff), is_active, token_version, created_at, last_login_at |
+| **users** | id, shop_id, email (unique, lower-case), password_hash (argon2), full_name, role (owner·staff), is_active, token_version, created_at, last_login_at, totp_secret, totp_enabled, totp_last_step, backup_code_hashes (sha-256), email_verified_at |
 | **products** | id, shop_id, name, name_key (normalised for matching), hsn, default_gst_percent, unit, created_at, updated_at — unique (shop_id, name_key, hsn) |
 | **invoices** | id, shop_id, kind (sale·purchase·expense), invoice_number, date, party_name, party_gstin, party_state_code, supply_type (intra·inter), expense_category, taxable_value, cgst, sgst, igst, tax_total, round_off, grand_total, printed_total, payment_status (paid·unpaid), due_date, notes, source (manual·upload·seed), upload_id, created_by, created_at, updated_at — indexes (shop_id, date), (shop_id, kind) |
 | **invoice_items** | id, shop_id, invoice_id (cascade), product_id, line_no, name, hsn, qty, unit, rate_before_gst, gst_percent, taxable_value, cgst, sgst, igst, line_total |
@@ -193,3 +193,15 @@ the threshold, make the assistant say the documents don't cover it.
 Email + password (argon2id). Login sets an httpOnly, SameSite=Lax JWT cookie (`Secure` in production).
 The browser only ever talks to the Next.js origin, which proxies `/api/*` to FastAPI, so the cookie is
 first-party in dev and on Vercel. Unsafe requests with a foreign `Origin` header are rejected.
+
+**Two-step login** (optional, `app/core/totp.py`, RFC 6238 with the standard library). With it on, a right password
+only sets a 5-minute "half signed in" cookie; `POST /api/auth/login/code` then takes the 6-digit code (one step of
+clock drift allowed, each code usable once) or a one-use backup code, with the same 10-per-15-minutes lockout as
+passwords. Turning it on signs out every other device; turning it off needs a code. The shared demo account can't
+use it.
+
+**Email links** (`app/core/mail.py`, plain SMTP). Sign-up emails a 24-hour "confirm your email" link; until it's opened
+the app shows a banner. "Forgot password" emails a 30-minute reset link and answers the same whether or not the
+account exists. Links are signed single-purpose tokens (`purpose` claim, no `shop` claim, so never a session); the
+reset link carries a fingerprint of the current password hash, so it works once. A reset signs out every device but
+doesn't skip two-step login. Emails are limited to 3 an hour per address and 200 an hour in all.

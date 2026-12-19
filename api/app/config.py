@@ -24,6 +24,15 @@ class Settings(BaseSettings):
     # Origins allowed to make state-changing requests (CSRF guard).
     allowed_origins: Annotated[list[str], NoDecode] = ["http://localhost:3001", "http://localhost:3000"]
 
+    # Public address of the web app, for links in emails.
+    app_url: str = "http://localhost:3001"
+    # Email over SMTP (app/core/mail.py). Empty SMTP_HOST: emails aren't sent (in dev they're logged instead).
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str | None = None
+    smtp_password: SecretStr | None = None
+    mail_from: str | None = None  # e.g. "Retail-FY <no-reply@example.com>"; defaults to SMTP_USER
+
     storage_backend: Literal["local", "s3"] = "local"
     upload_dir: str = "./uploads"
     max_upload_mb: int = 20

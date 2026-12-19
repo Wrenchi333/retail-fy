@@ -22,6 +22,18 @@ services:
         value: "true"
       - key: ALLOWED_ORIGINS
         sync: false # e.g. https://retail-fy.vercel.app
+      - key: APP_URL
+        value: https://retail-fy.vercel.app # for links in emails
+      # Email (forgot password, email check). Leave empty to not send emails. E.g. Brevo's free plan:
+      # SMTP_HOST=smtp-relay.brevo.com, SMTP_USER=<Brevo SMTP login>, SMTP_PASSWORD=<SMTP key>, MAIL_FROM=<verified sender>
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: MAIL_FROM
+        sync: false
       # shortcut: files on the free plan's temporary disk; switch to STORAGE_BACKEND=s3 (e.g. Cloudflare R2) to keep them.
       - key: STORAGE_BACKEND
         value: local

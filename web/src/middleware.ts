@@ -2,12 +2,14 @@ import { NextResponse, type NextRequest } from "next/server";
 
 // Must match COOKIE_NAME on the API (app/config.py: cookie_name).
 const SESSION_COOKIE = "rfy_session";
-const PUBLIC = ["/login", "/signup"];
+const PUBLIC = ["/login", "/signup", "/forgot-password"];
+// Readable signed in or out: email links may be opened on a device that is (or isn't) signed in.
+const OPEN = ["/privacy", "/reset-password", "/verify-email"];
 
 /** Fast redirect for signed-out visitors. The API still checks the token on every request. */
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  if (pathname === "/privacy") return NextResponse.next(); // readable signed in or out
+  if (OPEN.includes(pathname)) return NextResponse.next();
   const signedIn = req.cookies.has(SESSION_COOKIE);
   const isPublic = PUBLIC.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
