@@ -1,0 +1,21 @@
+# Pings the API every 10 minutes so Render's free plan doesn't put it to sleep (a sleeping API takes about a minute to
+# wake, longer than the web app waits). Set the repo variable API_HEALTH_URL, e.g. https://retail-fy-api.onrender.com/api/health
+# shortcut: GitHub may delay scheduled runs and pauses them after 60 days without commits; a paid plan never sleeps.
+name: Keep API awake
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    if: vars.API_HEALTH_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: curl -fsS --retry 3 --retry-delay 20 --max-time 90 "$URL"
+        env:
+          URL: ${{ vars.API_HEALTH_URL }}

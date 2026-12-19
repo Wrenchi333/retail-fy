@@ -1,39 +1,30 @@
-# Render blueprint: the API (Docker) + a managed Postgres 16 database.
-# Deploy: Render dashboard → New → Blueprint → pick this repo. Then fill the "sync: false" values.
-# The web app goes on Vercel (see README → Deploy).
+# Render blueprint for the API (Docker) on the free plan. The database is Neon's free Postgres; the web app is on Vercel.
+# Deploy: Render dashboard → New → Blueprint → pick this repo. Then fill the "sync: false" values (see README → Deploy).
+# Free plan: the API sleeps after 15 minutes idle (.github/workflows/keep-awake.yml pings it), and its disk is wiped on
+# every redeploy, so uploaded bill files are temporary. Saved invoices live in the database and are kept.
 services:
   - type: web
     name: retail-fy-api
     runtime: docker
     rootDir: api
     dockerfilePath: ./Dockerfile
-    plan: starter
+    plan: free
+    region: singapore # same region as the Neon database (AWS ap-southeast-1)
     healthCheckPath: /api/health
     envVars:
       - key: ENVIRONMENT
         value: prod
       - key: DATABASE_URL
-        fromDatabase:
-          name: retail-fy-db
-          property: connectionString
+        sync: false # Neon connection string, e.g. postgresql://user:pass@ep-xxx.aws.neon.tech/retailfy?sslmode=require
       - key: JWT_SECRET
         generateValue: true
       - key: COOKIE_SECURE
         value: "true"
       - key: ALLOWED_ORIGINS
         sync: false # e.g. https://retail-fy.vercel.app
+      # shortcut: files on the free plan's temporary disk; switch to STORAGE_BACKEND=s3 (e.g. Cloudflare R2) to keep them.
       - key: STORAGE_BACKEND
-        value: s3
-      - key: S3_ENDPOINT_URL
-        sync: false # e.g. https://<account>.r2.cloudflarestorage.com
-      - key: S3_BUCKET
-        sync: false
-      - key: S3_ACCESS_KEY
-        sync: false
-      - key: S3_SECRET_KEY
-        sync: false
-      - key: S3_REGION
-        value: auto
+        value: local
       - key: LLM_PROVIDER
         value: gemini
       - key: GEMINI_API_KEY
@@ -44,10 +35,3 @@ services:
         value: gemini-4-hydrogen,gemini-3.5-flash
       - key: GEMINI_THINKING_LEVEL
         value: low
-
-databases:
-  - name: retail-fy-db
-    databaseName: retailfy
-    user: retailfy
-    postgresMajorVersion: "16"
-    plan: basic-256mb

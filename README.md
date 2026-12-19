@@ -173,32 +173,38 @@ and unit tests on every push and pull request.
 
 ## 6. Deploy
 
-**Web → Vercel.** Import the repo, set **Root Directory = `web`**, and add `API_INTERNAL_URL` = your API's public URL
-(e.g. `https://retail-fy-api.onrender.com`). The browser only ever talks to the Vercel domain; `/api/*` is forwarded
-to the API, so the sign-in cookie stays first-party.
+Free setup: **web → Vercel**, **API → Render (free)**, **Postgres → Neon (free)**. The browser only ever talks to the
+Vercel domain; `/api/*` is forwarded to the API, so the sign-in cookie stays first-party. A laptop and a phone signed in
+to the same account see the same data.
 
-**API + Postgres → Render** (or Railway).
+1. **Neon:** create a project (Postgres 16, region near your users) and copy its connection string.
+2. **Render:** New → **Blueprint** → this repo. `render.yaml` creates the Docker service from `api/` on the free plan.
+   Fill in `DATABASE_URL` (the Neon string), `GEMINI_API_KEY`, and for now `ALLOWED_ORIGINS=https://placeholder`.
+   The container migrates the database, loads GST rates on first start and listens on `$PORT` by itself.
+3. **Vercel:** import the repo, **Root Directory = `web`**, add `API_INTERNAL_URL` = the Render URL
+   (e.g. `https://retail-fy-api.onrender.com`; read at build time).
+4. Back on Render, set `ALLOWED_ORIGINS` to the exact Vercel URL (e.g. `https://retail-fy.vercel.app`).
+5. GitHub → Settings → Secrets and variables → Actions → **Variables**: `API_HEALTH_URL` = the Render URL +
+   `/api/health`. `.github/workflows/keep-awake.yml` then pings it every 10 minutes so it doesn't fall asleep.
 
-- *Render:* New → **Blueprint** → this repo. `render.yaml` creates the Docker service from `api/` and a Postgres 16
-  database. Fill in `ALLOWED_ORIGINS` (your Vercel URL), the S3 values and `GEMINI_API_KEY`.
-- *Railway:* new project → add **PostgreSQL** → add a service from this repo with **Root Directory = `api`** (it builds
-  the Dockerfile). Set `DATABASE_URL=${{Postgres.DATABASE_URL}}` and the variables below.
+To copy an existing database into Neon: `pg_dump --no-owner --no-acl -Fc` the local one, then
+`pg_restore --no-owner --no-acl --clean --if-exists -d "<neon url>"`. To start with demo data instead, run
+`python -m app.seed.demo` from the Render service shell.
 
-The container migrates the database, loads GST rates on first start and listens on `$PORT` by itself.
+Free-plan limits:
+
+- Render's free disk is wiped on every redeploy, so uploaded bill files are temporary (invoices saved from them are in
+  the database and kept). For permanent files set `STORAGE_BACKEND=s3` with a bucket, e.g. Cloudflare R2: endpoint
+  `https://<account>.r2.cloudflarestorage.com`, region `auto`, plus `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`.
+- If the API does fall asleep, the first page load can fail; reload after a minute.
 
 Production checklist:
 
-- `ENVIRONMENT=prod`, a random `JWT_SECRET` (32+ chars), `COOKIE_SECURE=true`.
-- `ALLOWED_ORIGINS` = the exact web origin(s), e.g. `https://retail-fy.vercel.app`.
-- `STORAGE_BACKEND=s3` with a bucket (Render/Railway disks are wiped on redeploy). Cloudflare R2: endpoint
-  `https://<account>.r2.cloudflarestorage.com`, region `auto`.
+- `ENVIRONMENT=prod`, a random `JWT_SECRET` (32+ chars), `COOKIE_SECURE=true` (render.yaml sets these).
+- `ALLOWED_ORIGINS` = the exact web origin(s).
 - A billed Gemini key for real use.
-- Load the demo data only on a demo instance: `python -m app.seed.demo` from the service shell.
 - One API instance: scan jobs run as in-process background tasks and the rate limits are in memory. Moving to several
   instances means a real job queue and a shared limiter (e.g. Redis).
-
-Not yet verified on the hosts themselves: the Docker images haven't been built on this machine (no Docker installed),
-and chat streaming through Vercel's proxy should be checked once after the first deploy.
 
 ## 7. Notes
 
